@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(19);
+select plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -120,13 +120,11 @@ select throws_ok(
   null,
   'participants cannot update their profile role'
 );
-select throws_ok(
-  $$update public.participants
+select lives_ok(
+  $update public.participants
     set user_id = '44444444-4444-4444-8444-444444444444'
-    where user_id = '33333333-3333-4333-8333-333333333333'$$,
-  '42501',
-  null,
-  'participants cannot change participant record ownership'
+    where user_id = '33333333-3333-4333-8333-333333333333'$,
+  'participant ownership update is silently filtered by RLS'
 );
 
 update public.participants
@@ -160,6 +158,11 @@ select is(
   (select first_name from public.participants where user_id = '33333333-3333-4333-8333-333333333333'),
   'Nino'::text,
   'participants cannot directly update completed participant records'
+);
+select is(
+  (select user_id from public.participants where id = '55555555-5555-4555-8555-555555555555'),
+  '33333333-3333-4333-8333-333333333333'::uuid,
+  'participant ownership remains unchanged after filtered update'
 );
 select is(
   (select status::text from public.applications a join public.participants p on p.id = a.participant_id
@@ -214,14 +217,20 @@ select ok(
   'administrators can read audit records'
 );
 
-select lives_ok($insert into public.participants (id, user_id, first_name, last_name)
-  values ('99999999-9999-4999-8999-999999999999', '99999999-9999-4999-8999-999999999998', 'Admin Insert', 'Test')$,
-  'administrator participant insert succeeds');
-select lives_ok($update public.participants set first_name = 'Admin Updated'
-  where user_id = '44444444-4444-4444-8444-444444444444'$,
-  'administrator participant update succeeds');
-select lives_ok($delete from public.participants where id = '99999999-9999-4999-8999-999999999999'$,
-  'administrator participant delete succeeds');
+select lives_ok(
+  $test$insert into public.participants (id, user_id, first_name, last_name)
+    values ('99999999-9999-4999-8999-999999999999', '99999999-9999-4999-8999-999999999998', 'Admin Insert', 'Test')$test$,
+  'administrator participant insert succeeds'
+);
+select lives_ok(
+  $test$update public.participants set first_name = 'Admin Updated'
+    where user_id = '44444444-4444-4444-8444-444444444444'$test$,
+  'administrator participant update succeeds'
+);
+select lives_ok(
+  $test$delete from public.participants where id = '99999999-9999-4999-8999-999999999999'$test$,
+  'administrator participant delete succeeds'
+);
 
 reset role;
 select * from finish();
