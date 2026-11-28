@@ -435,7 +435,7 @@ export default function ProfilePage() {
                   {section === 'guardian' && guardianReverificationPending && (
                     <div className={styles.guardianWarning} role="alert">
                       <p>
-                        მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ელფოსტის ხელახალი დადასტურება და თანხმობა.
+                        მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.
                       </p>
                       <button
                         type="button"
