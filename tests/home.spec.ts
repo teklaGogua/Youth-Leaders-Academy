@@ -78,7 +78,9 @@ test('competition page displays its live description and registration card', asy
 
   const competitionDescription = page.locator('section').first().locator('p').first();
   await expect(competitionDescription).toBeVisible();
-  await expect(competitionDescription).not.toHaveText('კონკურსის ინფორმაცია ამ ეტაპზე მიუწვდომელია.');
+  await expect(competitionDescription).not.toHaveText(
+    'კონკურსის ინფორმაცია ამ ეტაპზე მიუწვდომელია.',
+  );
   await expect(page.locator('#registration')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'რეგისტრაცია' })).toBeVisible();
 });

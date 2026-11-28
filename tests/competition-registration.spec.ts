@@ -9,9 +9,10 @@ test.describe('competition registration navigation', () => {
       competitionSection.getByRole('link', { name: 'კონკურსის დეტალები' }),
     ).toBeVisible();
     await expect(competitionSection.getByRole('button')).toHaveCount(0);
-    await expect(
-      heroSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' }),
-    ).toHaveAttribute('href', '/competition#registration');
+    await expect(heroSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' })).toHaveAttribute(
+      'href',
+      '/competition#registration',
+    );
   });
 
   test('legacy apply route redirects to the competition registration anchor', async ({ page }) => {
