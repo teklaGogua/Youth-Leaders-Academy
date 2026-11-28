@@ -123,7 +123,8 @@ describe('rendered participant profile', () => {
   beforeEach(() => {
     const databaseState = {
       user_id: 'participant-id',
-      completed_at: null,
+      completed_at: '2026-11-28T11:00:00Z',
+      guardian_consent_pending_at: '2026-11-28T11:05:00Z',
       step_1_completed_at: '2026-11-28T08:00:00Z',
       step_2_completed_at: '2026-11-28T08:30:00Z',
       step_3_completed_at: '2026-11-28T10:00:00Z',
@@ -176,8 +177,10 @@ describe('rendered participant profile', () => {
     expect(container.textContent).toContain(
       'მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.',
     );
-    const action = container.querySelector('a[href="/registration"]');
+    const action = container.querySelector('button');
     expect(action?.textContent).toContain('ხელახალი დადასტურება');
+    expect(container.querySelector('a[href="/registration"]')).toBeNull();
+    expect(container.textContent).toContain('რეგისტრაცია დასრულებულია');
     expect(container.textContent).not.toContain('რეგისტრაციის გაგრძელება');
   });
 });
