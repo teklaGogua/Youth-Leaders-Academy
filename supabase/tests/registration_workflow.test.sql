@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(47);
+select plan(49);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -295,6 +295,28 @@ select is((select step_4_completed_at is not null and terms_accepted_at is not n
     from public.participant_registrations
     where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'renewed guardian consent restores step four while preserving participant acceptance timestamps');
+
+update public.legal_documents set version = '0.2-terms-test'
+where document_type = 'terms' and is_current;
+select is((select terms_version is null and terms_accepted_at is null
+    and privacy_version = '0.1-placeholder' and privacy_accepted_at is not null
+    and parental_consent_at is null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a Terms version change invalidates only Terms acceptance and the guardian decision');
+
+update public.legal_documents set version = '0.1-placeholder'
+where document_type = 'terms' and is_current;
+update public.legal_documents set version = '0.2-privacy-test'
+where document_type = 'privacy' and is_current;
+select is((select terms_version is null and privacy_version is null
+    and privacy_accepted_at is null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a Privacy version change independently invalidates Privacy acceptance without restoring stale Terms acceptance');
+update public.legal_documents set version = '0.1-placeholder'
+where document_type = 'privacy' and is_current;
+
 
 
 select * from finish();
