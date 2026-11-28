@@ -55,8 +55,7 @@ describe('profile RPC response validation', () => {
       guardian_full_name: 'Parent',
       guardian_phone: '123456',
       guardian_email: 'parent@example.com',
-      step_3_completed_at: '2026-11-28T10:00:00Z',
-      terms_accepted_at: '2026-11-28T09:00:00Z',
+        terms_accepted_at: '2026-11-28T09:00:00Z',
       privacy_accepted_at: '2026-11-28T09:05:00Z',
     };
     const result = parseProfileRpcResponse({ registration, guardianChanged: true });
@@ -92,12 +91,6 @@ describe('guardian re-verification profile navigation', () => {
     expect(isGuardianReverificationPending(registration)).toBe(true);
   });
 
-  it('does not depend on step 3 timestamp when valid saved guardian details exist', () => {
-    expect(isGuardianReverificationPending({ ...registration, step_3_completed_at: null })).toBe(
-      true,
-    );
-  });
-
   it('does not show guardian re-verification after renewed consent and completion', () => {
     expect(
       isGuardianReverificationPending({
@@ -117,7 +110,6 @@ describe('guardian re-verification profile navigation', () => {
         guardian_full_name: null,
         guardian_phone: null,
         guardian_email: null,
-        step_3_completed_at: null,
       }),
     ).toBe(false);
   });
