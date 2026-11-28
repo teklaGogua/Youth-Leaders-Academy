@@ -25,7 +25,7 @@ Apply these new migrations in this exact order. Execute each file as a separate 
 
 Before running, verify that cancelled is not already in the application_status enum and that the Phase 7 columns/functions are not already present. If any part of a migration was manually applied previously, stop and inspect the schema rather than rerunning it.
 
-~~~sql
+```sql
 select e.enumlabel
 from pg_type t
 join pg_enum e on e.enumtypid = t.oid
@@ -42,11 +42,11 @@ order by column_name;
 
 select to_regprocedure('public.register_for_competition(uuid)') as register_rpc,
        to_regprocedure('public.cancel_competition_registration(uuid)') as cancel_rpc;
-~~~
+```
 
 After applying all four, verify:
 
-~~~sql
+```sql
 select
   exists (
     select 1 from pg_enum e
@@ -57,7 +57,7 @@ select
   ) as cancelled_status_exists,
   to_regprocedure('public.register_for_competition(uuid)') is not null as register_rpc_exists,
   to_regprocedure('public.cancel_competition_registration(uuid)') is not null as cancel_rpc_exists;
-~~~
+```
 
 No approved_at requirement is introduced. Placeholder legal documents are not modified or approved.
 
@@ -65,7 +65,7 @@ No approved_at requirement is introduced. Placeholder legal documents are not mo
 
 This is a separate, manual SQL Editor query. It is not part of a production migration and does not run automatically. Use a unique slug; if it already exists, inspect the existing row rather than overwriting it.
 
-~~~sql
+```sql
 insert into public.competitions (
   slug, title, description, registration_start, registration_end, event_date, fee, status
 )
@@ -80,7 +80,7 @@ values (
   'published'
 )
 returning id, slug, title, registration_start, registration_end, event_date, fee, status;
-~~~
+```
 
 Delete this test competition only after all associated test applications have been removed or retained intentionally for audit. Do not insert demonstration competitions through a production migration.
 

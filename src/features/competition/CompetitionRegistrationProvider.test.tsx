@@ -54,7 +54,10 @@ vi.mock('../../lib/supabase', () => {
     builder.order = () => builder;
     builder.maybeSingle = async () => result;
     builder.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-      Promise.resolve({ ...result, data: table === 'applications' ? mocks.applications : result.data }).then(resolve, reject);
+      Promise.resolve({
+        ...result,
+        data: table === 'applications' ? mocks.applications : result.data,
+      }).then(resolve, reject);
     return builder;
   }
 
@@ -67,8 +70,7 @@ vi.mock('../../lib/supabase', () => {
 });
 
 function StateProbe({ label }: { label: string }) {
-  const { applications, registerForCompetition, cancelApplication } =
-    useCompetitionRegistration();
+  const { applications, registerForCompetition, cancelApplication } = useCompetitionRegistration();
   const active = applications.find((application) => application.status !== 'cancelled');
   return (
     <section>
@@ -76,10 +78,7 @@ function StateProbe({ label }: { label: string }) {
       <button type="button" onClick={() => void registerForCompetition('competition-phase7')}>
         register-{label}
       </button>
-      <button
-        type="button"
-        onClick={() => active && void cancelApplication(active.id)}
-      >
+      <button type="button" onClick={() => active && void cancelApplication(active.id)}>
         cancel-{label}
       </button>
     </section>
@@ -96,23 +95,24 @@ describe('shared competition application state', () => {
     mocks.rpc.mockImplementation(async (name: string) => {
       const timestamp = '2026-11-28T12:00:00Z';
       const existing = mocks.applications[0];
-      const next: CompetitionApplication = name === 'register_for_competition'
-        ? {
-            id: 'application-phase7',
-            participant_id: 'participant-phase7',
-            competition_id: 'competition-phase7',
-            status: 'registered',
-            created_at: timestamp,
-            updated_at: timestamp,
-            cancelled_at: null,
-            last_registered_at: timestamp,
-          }
-        : {
-            ...(existing as CompetitionApplication),
-            status: 'cancelled',
-            updated_at: timestamp,
-            cancelled_at: timestamp,
-          };
+      const next: CompetitionApplication =
+        name === 'register_for_competition'
+          ? {
+              id: 'application-phase7',
+              participant_id: 'participant-phase7',
+              competition_id: 'competition-phase7',
+              status: 'registered',
+              created_at: timestamp,
+              updated_at: timestamp,
+              cancelled_at: null,
+              last_registered_at: timestamp,
+            }
+          : {
+              ...(existing as CompetitionApplication),
+              status: 'cancelled',
+              updated_at: timestamp,
+              cancelled_at: timestamp,
+            };
       mocks.applications = [next as unknown as Record<string, unknown>];
       return { data: next, error: null };
     });
@@ -140,8 +140,8 @@ describe('shared competition application state', () => {
     expect(container.querySelector('[data-testid="homepage"]')?.textContent).toBe('none');
     expect(container.querySelector('[data-testid="profile"]')?.textContent).toBe('none');
 
-    const registerButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent === 'register-homepage',
+    const registerButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'register-homepage',
     );
     await act(async () => {
       registerButton?.click();
@@ -151,8 +151,8 @@ describe('shared competition application state', () => {
     expect(container.querySelector('[data-testid="homepage"]')?.textContent).toBe('registered');
     expect(container.querySelector('[data-testid="profile"]')?.textContent).toBe('registered');
 
-    const cancelButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent === 'cancel-profile',
+    const cancelButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'cancel-profile',
     );
     await act(async () => {
       cancelButton?.click();

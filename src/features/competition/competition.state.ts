@@ -1,8 +1,9 @@
+import type { ApplicationStatus, ParticipantRegistration } from '../../lib/database.types';
 import type {
-  ApplicationStatus,
-  ParticipantRegistration,
-} from '../../lib/database.types';
-import type { CompetitionRecord, CompetitionApplication, LegalVersionMap } from './competition.types';
+  CompetitionRecord,
+  CompetitionApplication,
+  LegalVersionMap,
+} from './competition.types';
 
 export type CompetitionActionState =
   | 'signed_out'
@@ -80,11 +81,7 @@ export function getCompetitionActionState(args: {
   if (!registration?.completed_at) return 'incomplete';
   if (!hasCurrentGuardianConsent(registration, legalVersions)) return 'guardian_renewal';
 
-  if (
-    !competition ||
-    competition.fee !== 0 ||
-    !isCompetitionRegistrationOpen(competition, now)
-  ) {
+  if (!competition || competition.fee !== 0 || !isCompetitionRegistrationOpen(competition, now)) {
     return 'closed';
   }
 
@@ -146,13 +143,10 @@ export function chooseFeaturedCompetition(
   competitions: CompetitionRecord[],
   now = new Date(),
 ): CompetitionRecord | null {
-  const published = competitions.filter(
-    (competition) => competition.status === 'published',
-  );
+  const published = competitions.filter((competition) => competition.status === 'published');
   return (
     published.find(
-      (competition) =>
-        competition.fee === 0 && isCompetitionRegistrationOpen(competition, now),
+      (competition) => competition.fee === 0 && isCompetitionRegistrationOpen(competition, now),
     ) ??
     published[0] ??
     null

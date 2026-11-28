@@ -21,17 +21,17 @@ Participant registration is stored in participant_registrations; every participa
 
 ## Authorization matrix
 
-| Resource                  | Anonymous      | Participant                             | Administrator                                |
-| ------------------------- | -------------- | --------------------------------------- | -------------------------------------------- |
-| Profiles                  | No access      | Read own; update display name           | Read all; role changes are owner-provisioned |
-| Participants              | No access      | Read own completed record               | Read/update/delete records                   |
-| Participant registrations | No access      | Read own; writes through validated RPCs | Read all; trusted provisioning only          |
-| Legal documents           | Read current   | Read current                            | Read current; trusted SQL publication        |
-| Guardian tokens           | No access      | No access                               | Service-role only                            |
-| Competitions              | Read published | Read published and competitions linked to own applications | Full management |
-| Applications              | No access      | Read own; writes only through registration/cancellation RPCs | Full management |
-| FAQ entries               | Read published | Read published                          | Full management                              |
-| Audit logs                | No access      | No access                               | Read only                                    |
+| Resource                  | Anonymous      | Participant                                                  | Administrator                                |
+| ------------------------- | -------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| Profiles                  | No access      | Read own; update display name                                | Read all; role changes are owner-provisioned |
+| Participants              | No access      | Read own completed record                                    | Read/update/delete records                   |
+| Participant registrations | No access      | Read own; writes through validated RPCs                      | Read all; trusted provisioning only          |
+| Legal documents           | Read current   | Read current                                                 | Read current; trusted SQL publication        |
+| Guardian tokens           | No access      | No access                                                    | Service-role only                            |
+| Competitions              | Read published | Read published and competitions linked to own applications   | Full management                              |
+| Applications              | No access      | Read own; writes only through registration/cancellation RPCs | Full management                              |
+| FAQ entries               | Read published | Read published                                               | Full management                              |
+| Audit logs                | No access      | No access                                                    | Read only                                    |
 
 Participant application writes remain unavailable through direct table operations. The applications_admin_manage policy is retained for administrators; participants use only register_for_competition(uuid) and cancel_competition_registration(uuid). Both are narrow SECURITY DEFINER transactions deriving the user from auth.uid(). Registration locks the participant registration row, validates completion and current guardian consent versions, locks the competition, checks published/free/open status, and then creates or reactivates the unique participant/competition application. Cancellation locks the same participant row, verifies application ownership and the open registration period, and permits only registered → cancelled; it deliberately does not require current guardian consent. Repeated requests are idempotent. Participants cannot choose arbitrary statuses.
 

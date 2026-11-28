@@ -194,7 +194,8 @@ export default function HomePage() {
             <div className={styles.competitionDescription}>
               <h3>{competition?.title ?? 'ამჟამად გამოქვეყნებული კონკურსი არ არის'}</h3>
               <p>
-                {competition?.description ?? 'ახალი კონკურსის გამოქვეყნების შემდეგ ინფორმაცია აქ გამოჩნდება.'}
+                {competition?.description ??
+                  'ახალი კონკურსის გამოქვეყნების შემდეგ ინფორმაცია აქ გამოჩნდება.'}
               </p>
               <div className={styles.competitionActions}>
                 <Link className={styles.secondaryButton} to="/competition">
@@ -219,7 +220,11 @@ export default function HomePage() {
                   {actionError || loadError}
                 </p>
               )}
-              {notice && <p className={styles.competitionSuccess} role="status">{notice}</p>}
+              {notice && (
+                <p className={styles.competitionSuccess} role="status">
+                  {notice}
+                </p>
+              )}
             </div>
 
             <dl className={styles.competitionFacts}>

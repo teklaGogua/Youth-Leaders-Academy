@@ -30,15 +30,13 @@ export default function ApplicationCancellationDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const focusableSelector =
       'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
-    const getFocusable = () =>
-      Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
+    const getFocusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
 
     getFocusable()[0]?.focus();
 
@@ -99,12 +97,26 @@ export default function ApplicationCancellationDialog({
             ხელახლა რეგისტრაციას შეძლებთ რეგისტრაციის ვადის ამოწურვამდე.
           </p>
         )}
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
         <div className={styles.actions}>
-          <button type="button" className={styles.backButton} disabled={isSubmitting} onClick={onClose}>
+          <button
+            type="button"
+            className={styles.backButton}
+            disabled={isSubmitting}
+            onClick={onClose}
+          >
             უკან დაბრუნება
           </button>
-          <button type="button" className={styles.confirmButton} disabled={isSubmitting} onClick={() => void onConfirm()}>
+          <button
+            type="button"
+            className={styles.confirmButton}
+            disabled={isSubmitting}
+            onClick={() => void onConfirm()}
+          >
             {isSubmitting ? 'უქმდება…' : 'გაუქმება'}
           </button>
         </div>

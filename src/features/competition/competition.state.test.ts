@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ParticipantRegistration } from '../../lib/database.types';
-import type { CompetitionApplication, CompetitionRecord, LegalVersionMap } from './competition.types';
+import type {
+  CompetitionApplication,
+  CompetitionRecord,
+  LegalVersionMap,
+} from './competition.types';
 import {
   chooseFeaturedCompetition,
   getCompetitionActionLabel,
@@ -71,9 +75,7 @@ describe('competition eligibility state', () => {
         versions,
       ),
     ).toBe(false);
-    expect(hasCurrentGuardianConsent(registration, { ...versions, terms: 'terms-v2' })).toBe(
-      false,
-    );
+    expect(hasCurrentGuardianConsent(registration, { ...versions, terms: 'terms-v2' })).toBe(false);
   });
 
   it('resolves the homepage state for signed-out, incomplete and guardian-pending participants', () => {
@@ -85,9 +87,7 @@ describe('competition eligibility state', () => {
       application: null,
       now,
     };
-    expect(
-      getCompetitionActionState({ ...base, authenticated: false }),
-    ).toBe('signed_out');
+    expect(getCompetitionActionState({ ...base, authenticated: false })).toBe('signed_out');
     expect(
       getCompetitionActionState({
         ...base,
@@ -153,12 +153,9 @@ describe('competition eligibility state', () => {
         now,
       ),
     ).toBe(false);
-    expect(
-      isCompetitionRegistrationOpen(
-        { ...competition, registration_start: null },
-        now,
-      ),
-    ).toBe(false);
+    expect(isCompetitionRegistrationOpen({ ...competition, registration_start: null }, now)).toBe(
+      false,
+    );
   });
 
   it('prefers an open free published competition for the homepage section', () => {

@@ -39,11 +39,11 @@ A local Supabase stack is optional. The owner does not need Docker, the Supabase
 
 If a developer chooses to run database tests locally, the optional commands are:
 
-~~~bash
+```bash
 npx supabase start
 npx supabase db reset
 npx supabase test db
-~~~
+```
 
 Never run db reset against a hosted project. For the current hosted Phase 7 rollout, use the exact SQL Editor instructions in [COMPETITION_REGISTRATION.md](./COMPETITION_REGISTRATION.md). Do not use db push or migration repair for this project; the owner applies the new migration SQL manually and does not want hosted migration history reconciled.
 

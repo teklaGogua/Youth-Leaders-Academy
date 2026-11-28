@@ -12,7 +12,11 @@ import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../../lib/supabase';
 import type { ParticipantRegistration } from '../../lib/database.types';
-import type { CompetitionApplication, CompetitionRecord, LegalVersionMap } from './competition.types';
+import type {
+  CompetitionApplication,
+  CompetitionRecord,
+  LegalVersionMap,
+} from './competition.types';
 
 type CompetitionRegistrationContextValue = {
   competitions: CompetitionRecord[];
@@ -244,7 +248,9 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
 export function useCompetitionRegistration(): CompetitionRegistrationContextValue {
   const context = useContext(CompetitionRegistrationContext);
   if (!context) {
-    throw new Error('useCompetitionRegistration must be used inside CompetitionRegistrationProvider');
+    throw new Error(
+      'useCompetitionRegistration must be used inside CompetitionRegistrationProvider',
+    );
   }
   return context;
 }

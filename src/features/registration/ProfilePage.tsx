@@ -165,7 +165,9 @@ export default function ProfilePage() {
     loadError: applicationsLoadError,
     cancelApplication,
   } = useCompetitionRegistration();
-  const [selectedApplication, setSelectedApplication] = useState<CompetitionApplication | null>(null);
+  const [selectedApplication, setSelectedApplication] = useState<CompetitionApplication | null>(
+    null,
+  );
   const [applicationSubmitting, setApplicationSubmitting] = useState(false);
   const [applicationError, setApplicationError] = useState('');
   const [applicationNotice, setApplicationNotice] = useState('');
@@ -515,10 +517,14 @@ export default function ProfilePage() {
           <section className={styles.card}>
             <h2>კონკურსის განაცხადები</h2>
             {applicationNotice && (
-              <p className={styles.notice} role="status">{applicationNotice}</p>
+              <p className={styles.notice} role="status">
+                {applicationNotice}
+              </p>
             )}
             {applicationsLoadError && (
-              <p className={styles.error} role="alert">{applicationsLoadError}</p>
+              <p className={styles.error} role="alert">
+                {applicationsLoadError}
+              </p>
             )}
             {applicationsLoadError ? null : applicationsLoading ? (
               <p role="status">განაცხადები იტვირთება…</p>

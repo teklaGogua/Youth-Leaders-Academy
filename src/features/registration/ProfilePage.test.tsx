@@ -44,7 +44,6 @@ vi.mock('../competition/CompetitionRegistrationProvider', () => ({
   }),
 }));
 
-
 describe('profile RPC response validation', () => {
   it('rejects null and malformed RPC response shapes', () => {
     expect(parseProfileRpcResponse(null).success).toBe(false);
