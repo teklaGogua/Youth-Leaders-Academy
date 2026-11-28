@@ -4,12 +4,13 @@ test.describe('competition registration navigation', () => {
   test('homepage is informational and directs to competition details', async ({ page }) => {
     await page.goto('/');
     const competitionSection = page.locator('section[aria-labelledby="featured-title"]');
+    const heroSection = page.locator('section').first();
     await expect(
       competitionSection.getByRole('link', { name: 'კონკურსის დეტალები' }),
     ).toBeVisible();
     await expect(competitionSection.getByRole('button')).toHaveCount(0);
     await expect(
-      competitionSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' }),
+      heroSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' }),
     ).toHaveAttribute('href', '/competition#registration');
   });
 
