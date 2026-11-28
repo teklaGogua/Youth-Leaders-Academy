@@ -281,7 +281,9 @@ export default function ProfilePage() {
   }
   useEffect(() => {
     const updateCooldown = () => {
-      setGuardianCooldownRemaining(Math.max(0, Math.ceil((guardianCooldownUntil - Date.now()) / 1000)));
+      setGuardianCooldownRemaining(
+        Math.max(0, Math.ceil((guardianCooldownUntil - Date.now()) / 1000)),
+      );
     };
     updateCooldown();
     const interval = window.setInterval(updateCooldown, 1000);

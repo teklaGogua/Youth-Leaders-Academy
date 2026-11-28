@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   signOut: vi.fn(),
   updatePassword: vi.fn(),
+  invoke: vi.fn(),
 }));
 
 vi.mock('../auth/AuthProvider', () => ({
@@ -27,7 +28,7 @@ vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (...args: unknown[]) => mocks.from(...args),
     rpc: vi.fn(),
-    functions: { invoke: vi.fn() },
+    functions: { invoke: (...args: unknown[]) => mocks.invoke(...args) },
   },
 }));
 
@@ -146,6 +147,7 @@ describe('rendered participant profile', () => {
       privacy_accepted_at: '2026-11-28T09:05:00Z',
     } as unknown as ParticipantRegistration;
     mocks.registration = databaseState;
+    mocks.invoke.mockResolvedValue({ data: { sent: true }, error: null });
     mocks.from.mockReturnValue({
       select: vi.fn().mockReturnValue({
         maybeSingle: vi.fn().mockImplementation(async () => ({
@@ -163,6 +165,35 @@ describe('rendered participant profile', () => {
     await act(async () => root.unmount());
     container.remove();
     vi.clearAllMocks();
+  });
+
+  it('sends the guardian email directly from the guardian card without opening registration', async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ProfilePage />
+        </MemoryRouter>,
+      );
+    });
+
+    const action = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('ხელახალი დადასტურება'),
+    );
+    expect(action?.closest('section')?.textContent).toContain('მშობელი / მეურვე');
+
+    await act(async () => {
+      action?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(mocks.invoke).toHaveBeenCalledWith('guardian-verification', {
+      body: {
+        action: 'send',
+        participantId: 'participant-id',
+        registrationId: 'participant-id',
+      },
+    });
+    expect(container.querySelector('a[href="/registration"]')).toBeNull();
+    expect(container.textContent).toContain('მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.');
   });
 
   it('shows the dedicated re-verification action and hides generic continuation for the hosted DB state', async () => {

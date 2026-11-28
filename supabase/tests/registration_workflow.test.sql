@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(54);
+select plan(55);
 
 update public.legal_documents set approved_at = now() where is_current;
 
@@ -334,6 +334,11 @@ select is((select terms_version is null and terms_accepted_at is null
   from public.participant_registrations
   where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'a Terms version change invalidates only Terms acceptance and the guardian decision');
+
+select is((select completed_at is not null and guardian_consent_pending_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a legal-version change preserves historical completion and marks guardian consent pending');
 
 update public.legal_documents set version = '0.1-placeholder'
 where document_type = 'terms' and is_current;

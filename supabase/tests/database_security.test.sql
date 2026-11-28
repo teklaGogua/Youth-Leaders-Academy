@@ -76,13 +76,16 @@ select ok(
   'application writes are restricted to the administrator policy'
 );
 select ok(
-  not exists (
+  exists (
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'applications'
+      and policyname = 'applications_participant_insert_with_guardian_consent'
       and cmd = 'INSERT'
+      and with_check like '%has_current_guardian_consent%'
+      and with_check like '%auth.uid%'
   ),
-  'there is no participant-specific application insert policy'
+  'participant application inserts require ownership and current guardian consent'
 );
 
 select ok(
