@@ -1,18 +1,6 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../features/auth/AuthProvider';
-import ApplicationCancellationDialog from '../features/competition/ApplicationCancellationDialog';
-import {
-  getCompetitionErrorMessage,
-  useCompetitionRegistration,
-} from '../features/competition/CompetitionRegistrationProvider';
-import {
-  chooseFeaturedCompetition,
-  findActiveApplication,
-  formatCompetitionDate,
-  getCompetitionActionLabel,
-  getCompetitionActionState,
-} from '../features/competition/competition.state';
+import { Link } from 'react-router-dom';
+import { useCompetitionRegistration } from '../features/competition/CompetitionRegistrationProvider';
+import { chooseFeaturedCompetition, formatCompetitionDate } from '../features/competition/competition.state';
 import AcademyLogo from '../components/branding/AcademyLogo';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './HomePage.module.scss';
@@ -74,85 +62,8 @@ const frequentlyAskedQuestions = [
 ];
 
 export default function HomePage() {
-  const navigate = useNavigate();
-  const { user, role } = useAuth();
-  const {
-    competitions,
-    applications,
-    registration,
-    legalVersions,
-    loading,
-    loadError,
-    registerForCompetition,
-    cancelApplication,
-  } = useCompetitionRegistration();
+  const { competitions } = useCompetitionRegistration();
   const competition = chooseFeaturedCompetition(competitions);
-  const application = findActiveApplication(applications, competition?.id);
-  const actionState = getCompetitionActionState({
-    authenticated: Boolean(user),
-    participant: role === 'participant',
-    registration,
-    legalVersions,
-    competition,
-    application,
-  });
-  const [submitting, setSubmitting] = useState(false);
-  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [cancelError, setCancelError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const actionLabel = loading
-    ? 'იტვირთება…'
-    : getCompetitionActionLabel(actionState, application?.status);
-
-  async function handleCompetitionAction() {
-    setActionError('');
-    setNotice('');
-    if (actionState === 'signed_out' || actionState === 'not_participant') {
-      navigate('/login');
-      return;
-    }
-    if (actionState === 'incomplete') {
-      navigate('/registration');
-      return;
-    }
-    if (actionState === 'guardian_renewal') {
-      navigate('/profile');
-      return;
-    }
-    if (actionState === 'registered') {
-      setCancelError('');
-      setCancelDialogOpen(true);
-      return;
-    }
-    if (actionState !== 'eligible' || !competition) return;
-
-    setSubmitting(true);
-    try {
-      await registerForCompetition(competition.id);
-      setNotice('კონკურსზე რეგისტრაცია წარმატებით დასრულდა.');
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function confirmCancellation() {
-    if (!application) return;
-    setSubmitting(true);
-    setCancelError('');
-    try {
-      await cancelApplication(application.id);
-      setCancelDialogOpen(false);
-      setNotice('კონკურსზე რეგისტრაცია წარმატებით გაუქმდა.');
-    } catch (error) {
-      setCancelError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <>
@@ -167,7 +78,7 @@ export default function HomePage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link className={styles.primaryButton} to="#featured-title">
+              <Link className={styles.primaryButton} to="/competition#registration">
                 კონკურსზე რეგისტრაცია
               </Link>
               <Link className={styles.secondaryButton} to="/competition">
@@ -201,19 +112,7 @@ export default function HomePage() {
                 <Link className={styles.secondaryButton} to="/competition">
                   კონკურსის დეტალები
                 </Link>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  disabled={
-                    loading ||
-                    submitting ||
-                    actionState === 'closed' ||
-                    actionState === 'managed_status'
-                  }
-                  onClick={() => void handleCompetitionAction()}
-                >
-                  {submitting ? 'მუშავდება…' : actionLabel}
-                </button>
+
               </div>
               {(loadError || actionError) && (
                 <p className={styles.competitionError} role="alert">
@@ -244,19 +143,7 @@ export default function HomePage() {
           </article>
         </div>
       </section>
-      {cancelDialogOpen && competition && (
-        <ApplicationCancellationDialog
-          competitionName={competition.title}
-          showReRegistrationNotice={Boolean(competition.registration_end)}
-          isSubmitting={submitting}
-          error={cancelError}
-          onClose={() => {
-            if (!submitting) setCancelDialogOpen(false);
-          }}
-          onConfirm={confirmCancellation}
-        />
-      )}
-
+      
       <section className={styles.importantInformation} aria-labelledby="information-title">
         <div className={styles.sectionInner}>
           <h2 id="information-title">მნიშვნელოვანი ინფორმაცია</h2>
