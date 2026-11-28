@@ -76,6 +76,29 @@ Deno.serve(async (request) => {
       return json({ valid: true });
     }
 
+    // The redirect decision comes from the persisted registration, never from the link URL.
+    const { data: tokenRecord, error: tokenLookupError } = await admin
+      .from('guardian_verification_tokens')
+      .select('user_id')
+      .eq('token_hash', tokenHash)
+      .eq('purpose', 'verification')
+      .is('used_at', null)
+      .gt('expires_at', new Date().toISOString())
+      .maybeSingle();
+    if (tokenLookupError) return json({ error: 'Could not verify guardian link ownership' }, 500);
+    if (!tokenRecord) return json({ error: 'This link is invalid, expired or already used' }, 400);
+
+    const { data: registrationState, error: registrationStateError } = await admin
+      .from('participant_registrations')
+      .select('completed_at')
+      .eq('user_id', tokenRecord.user_id)
+      .maybeSingle();
+    if (registrationStateError) {
+      return json({ error: 'Could not read registration status' }, 500);
+    }
+    if (!registrationState) return json({ error: 'Registration was not found' }, 400);
+    const registrationCompleted = Boolean(registrationState.completed_at);
+
     const versions = {
       p_terms_version: body.termsVersion,
       p_privacy_version: body.privacyVersion,
@@ -99,7 +122,7 @@ Deno.serve(async (request) => {
     if (data !== 'success') {
       return json({ error: 'This link is invalid, expired or already used' }, 400);
     }
-    return json({ success: true, decision });
+    return json({ success: true, decision, registrationCompleted });
   }
 
   const authorization = request.headers.get('Authorization');

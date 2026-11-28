@@ -15,6 +15,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { registrationSchema } from '../auth/auth.schemas';
 import { getNextRegistrationStep } from './registration.progress';
 import {
+  getGuardianConfirmationDestination,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
 } from './guardian-verification';
@@ -818,7 +819,7 @@ export function GuardianVerificationPage() {
     } else {
       setDecision(value);
       window.history.replaceState(null, '', window.location.pathname);
-      navigate('/', { replace: true });
+      navigate(getGuardianConfirmationDestination(data.registrationCompleted), { replace: true });
     }
     setSubmitting(false);
   }

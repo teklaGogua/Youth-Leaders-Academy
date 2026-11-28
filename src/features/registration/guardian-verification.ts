@@ -108,3 +108,10 @@ export function getGuardianDocumentVersions(
     )?.version,
   };
 }
+
+
+export function getGuardianConfirmationDestination(
+  registrationCompleted: unknown,
+): '/' | '/registration' {
+  return registrationCompleted === true ? '/' : '/registration';
+}

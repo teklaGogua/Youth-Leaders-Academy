@@ -7,6 +7,7 @@ import {
   hasValidGuardianDetails,
 } from '../../../supabase/functions/guardian-verification/logic';
 import {
+  getGuardianConfirmationDestination,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
   type SavedGuardianRegistration,
@@ -218,5 +219,21 @@ describe('guardian-verification Edge Function request validation', () => {
     expect(isValidGuardianEmail('parent@example.com')).toBe(true);
     expect(isValidGuardianEmail('NINO.GOGUA+guardian@example.ge')).toBe(true);
     expect(isValidGuardianEmail('not-an-email')).toBe(false);
+  });
+});
+
+
+describe('guardian confirmation redirect', () => {
+  it('returns to registration after initial consent for an incomplete participant', () => {
+    expect(getGuardianConfirmationDestination(false)).toBe('/registration');
+  });
+
+  it('returns to the homepage after re-verification for a completed participant', () => {
+    expect(getGuardianConfirmationDestination(true)).toBe('/');
+  });
+
+  it('does not treat arbitrary redirect values as trusted registration state', () => {
+    expect(getGuardianConfirmationDestination('/admin')).toBe('/registration');
+    expect(getGuardianConfirmationDestination(undefined)).toBe('/registration');
   });
 });
