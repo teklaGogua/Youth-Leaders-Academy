@@ -11,7 +11,8 @@ import {
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
-import DashboardPage from '../features/registration/DashboardPage';\nimport ProfilePage from '../features/registration/ProfilePage';
+import DashboardPage from '../features/registration/DashboardPage';
+import ProfilePage from '../features/registration/ProfilePage';
 import {
   GuardianVerificationPage,
   RegistrationPage,
