@@ -16,11 +16,12 @@ Repeated registration/cancellation requests are idempotent. Pending, approved an
 
 The hosted project already contains Phase 6 migrations through 202611280008, some applied manually. Do not rerun those migrations, modify their SQL, or repair hosted migration history.
 
-Apply these new migrations in this exact order. Execute each file as a separate SQL Editor run and wait for it to complete before running the next one. The enum value must be committed by migration 009 before migration 010 references it.
+Apply these new migrations in this exact order. Execute each file as a separate SQL Editor run and wait for it to complete before running the next one. The enum value must be committed by migration 009 before migration 010 references it. Migration 012 is the additive hosted-security audit correction: it removes legacy/current duplicate participant write-policy names and recreates one administrator-only INSERT and UPDATE policy without changing table grants or participant RPCs.
 
 1. [202611280009_add_cancelled_application_status.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280009_add_cancelled_application_status.sql)
 2. [202611280010_competition_registration_rpcs.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280010_competition_registration_rpcs.sql)
 3. [202611280011_competition_read_own_applications.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280011_competition_read_own_applications.sql)
+4. [202611280012_reconcile_participant_admin_write_policies.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280012_reconcile_participant_admin_write_policies.sql)
 
 Before running, verify that cancelled is not already in the application_status enum and that the Phase 7 columns/functions are not already present. If any part of a migration was manually applied previously, stop and inspect the schema rather than rerunning it.
 
@@ -43,7 +44,7 @@ select to_regprocedure('public.register_for_competition(uuid)') as register_rpc,
        to_regprocedure('public.cancel_competition_registration(uuid)') as cancel_rpc;
 ~~~
 
-After applying all three, verify:
+After applying all four, verify:
 
 ~~~sql
 select
@@ -116,6 +117,6 @@ No Edge Function changes are part of Phase 7. Do not redeploy guardian-verificat
 
 ## Test coverage and limitations
 
-The Phase 7 pgTAP suite covers eligibility gates, duplicate/idempotent requests, registration/cancellation/re-registration, ownership isolation, direct-write denial, administrator policy preservation, lifecycle audit events and closed/draft/archived/paid competition rejection. Vitest covers homepage state derivation and cancellation-dialog interaction states. CI is the intended database migration/test environment.
+The Phase 7 pgTAP suite covers eligibility gates, duplicate/idempotent requests, registration/cancellation/re-registration, ownership isolation, direct-write denial, administrator policy preservation, lifecycle audit events and closed/draft/archived/paid competition rejection. It verifies audit history using the privileged test role while separately asserting that participants cannot read those audit records. Vitest covers homepage state derivation and cancellation-dialog interaction states. CI is the intended database migration/test environment.
 
 A true parallel multi-session stress test and live hosted manual acceptance still need to be completed. Do not treat unit tests or a clean migration run as proof of remote production configuration.

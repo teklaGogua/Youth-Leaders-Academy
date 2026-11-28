@@ -13,6 +13,7 @@ Branch: feat/competition-registration
 - Added cancelled as an application status in a standalone enum migration.
 - Added transactional registration/cancellation RPCs. They derive participant identity from auth.uid(), check completion/current guardian consent/free published competition/open registration period, verify ownership and serialize same-participant requests with row locks.
 - Existing participant/competition uniqueness and administrator application-management RLS policy are retained.
+- Added migration 012 to reconcile hosted participant INSERT/UPDATE policy names, remove duplicate legacy/self-write policies and recreate exactly one administrator-only policy per operation.
 - Added cancellation/re-registration timestamps and explicit audit events.
 - Added an RLS policy allowing a participant to read competition metadata for their own applications, including closed/archived competitions, without exposing unrelated unpublished competitions.
 - Homepage competition data is fetched from Supabase. The CTA reflects sign-in, participant completion, guardian consent, eligibility and existing application state.
@@ -23,8 +24,8 @@ Branch: feat/competition-registration
 
 ## Verification status
 
-- No Phase 7 CI run has been completed yet; the branch implementation is still in progress.
-- Hosted migrations 009–011 have not been applied. Do not reapply Phase 6 migrations 001–008 or repair hosted migration history.
+- CI run 46180104913 applied all migrations successfully and passed 36/37 Phase 7 pgTAP assertions. The remaining failure queried admin-only audit rows while still running as the participant role. The test now explicitly asserts that the participant cannot read audit records, resets to the privileged test role, and then verifies the two persisted cancellation events. The original data-modifying CTE assertion was also replaced with a direct RLS-filtered UPDATE followed by an independent persisted-state assertion.
+- Hosted migrations 009–012 have not been applied. Do not reapply Phase 6 migrations 001–008 or repair hosted migration history.
 - The test competition has not been created in the hosted database.
 - No Edge Function change or deployment is required.
 - Local Supabase CLI/Docker are not required on the owner's laptop; GitHub Actions is the intended migration/pgTAP verification environment.
@@ -39,6 +40,6 @@ PR #3 is an older, open draft implementation of the Phase 6 registration/dashboa
 
 1. Complete typecheck, lint, Vitest, build, Playwright and PostgreSQL/RLS CI after local formatting is applied.
 2. Review and correct any CI findings.
-3. Apply only Phase 7 migrations 009–011 manually in Supabase SQL Editor.
+3. Apply only Phase 7 migrations 009–012 manually in Supabase SQL Editor.
 4. Create the temporary free published competition and run the manual acceptance checklist.
 5. Open one PR targeting main; do not merge without explicit approval.

@@ -48,11 +48,37 @@ select ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'participants'
+      and policyname = 'participants_admin_insert'
+      and cmd = 'INSERT'
+      and with_check like '%is_administrator%'
+  )
+  and exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'participants'
       and policyname = 'participants_admin_update'
       and cmd = 'UPDATE'
       and qual like '%is_administrator%'
-  ),
-  'participant record updates are restricted to administrators'
+      and with_check like '%is_administrator%'
+  )
+  and not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'participants'
+      and policyname in (
+        'participants_insert_self',
+        'participants_update_self_or_admin',
+        'participants_insert_admin',
+        'participants_update_admin'
+      )
+  )
+  and (
+    select count(*) from pg_policies
+    where schemaname = 'public'
+      and tablename = 'participants'
+      and cmd in ('ALL', 'INSERT', 'UPDATE')
+  ) = 2,
+  'participant direct writes have exactly one administrator-only insert and update policy'
 );
 
 select ok(has_function_privilege('anon', 'public.is_administrator()', 'EXECUTE'),

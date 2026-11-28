@@ -74,7 +74,7 @@ Catalog queries confirm policy/grant configuration, not live per-user isolation.
 
 ## Hosted migration handling
 
-The hosted project has historical migrations applied manually. Do not reapply Phase 4–6 migrations, edit hosted migration history, or run migration repair. For Phase 7, apply only the new numbered SQL files one at a time through Supabase Dashboard → SQL Editor, following [COMPETITION_REGISTRATION.md](./COMPETITION_REGISTRATION.md).
+The hosted project has historical migrations applied manually. Do not reapply Phase 4–6 migrations, edit hosted migration history, or run migration repair. For Phase 7, apply only the new numbered SQL files 009–012 one at a time through Supabase Dashboard → SQL Editor, following [COMPETITION_REGISTRATION.md](./COMPETITION_REGISTRATION.md). Migration 012 reconciles participant administrator INSERT/UPDATE policies from the prior hosted security audit.
 
 ## 4. Frontend checks
 

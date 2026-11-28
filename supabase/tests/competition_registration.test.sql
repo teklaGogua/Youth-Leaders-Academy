@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(37);
+select plan(38);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at
@@ -198,7 +198,13 @@ select is((select count(*)::integer from public.audit_logs
  where entity_table='applications'
  and entity_id=(select id from public.applications where participant_id='b1000000-0000-4000-8000-000000000001'
   and competition_id='c1000000-0000-4000-8000-000000000001')
- and action='application_cancelled'),2,'both cancellation events remain in audit history');
+ and action='application_cancelled'),0,'participants cannot read application audit records');
+reset role;
+select is((select count(*)::integer from public.audit_logs
+ where entity_table='applications'
+ and entity_id=(select id from public.applications where participant_id='b1000000-0000-4000-8000-000000000001'
+  and competition_id='c1000000-0000-4000-8000-000000000001')
+ and action='application_cancelled'),2,'both cancellation events remain in privileged audit history');
 
 reset role;
 select * from finish();
