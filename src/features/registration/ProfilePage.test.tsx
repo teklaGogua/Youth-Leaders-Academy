@@ -128,7 +128,7 @@ describe('rendered participant profile', () => {
       step_1_completed_at: '2026-11-28T08:00:00Z',
       step_2_completed_at: '2026-11-28T08:30:00Z',
       step_3_completed_at: '2026-11-28T10:00:00Z',
-      step_4_completed_at: null,
+      step_4_completed_at: '2026-11-28T10:30:00Z',
       first_name: 'Ana',
       last_name: 'Gogua',
       age: 16,
@@ -175,7 +175,7 @@ describe('rendered participant profile', () => {
     });
 
     expect(container.textContent).toContain(
-      'მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.',
+      'მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.',
     );
     const action = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('ხელახალი დადასტურება'),
