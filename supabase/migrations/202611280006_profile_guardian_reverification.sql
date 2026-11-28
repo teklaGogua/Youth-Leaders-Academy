@@ -371,3 +371,30 @@ $$;
 
 revoke all on function public.invalidate_incomplete_legal_acceptance()
   from public, anon, authenticated;
+
+-- Mark pre-existing completed registrations whose guardian decision is no longer
+-- valid, without changing their historical completed_at value.
+update public.participant_registrations r
+set guardian_consent_pending_at = coalesce(r.guardian_consent_pending_at, now())
+where r.completed_at is not null
+  and (
+    r.guardian_verified_at is null
+    or r.guardian_verified_email is distinct from r.guardian_email
+    or r.parental_consent_at is null
+    or r.parental_consent_rejected_at is not null
+    or not exists (
+      select 1 from public.legal_documents d
+      where d.document_type = 'terms' and d.is_current and d.approved_at is not null
+        and d.version = r.parental_consent_terms_version
+    )
+    or not exists (
+      select 1 from public.legal_documents d
+      where d.document_type = 'privacy' and d.is_current and d.approved_at is not null
+        and d.version = r.parental_consent_privacy_version
+    )
+    or not exists (
+      select 1 from public.legal_documents d
+      where d.document_type = 'guardian_consent' and d.is_current and d.approved_at is not null
+        and d.version = r.parental_consent_version
+    )
+  );
