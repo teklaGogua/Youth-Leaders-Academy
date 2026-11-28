@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useCompetitionRegistration } from '../features/competition/CompetitionRegistrationProvider';
-import { chooseFeaturedCompetition, formatCompetitionDate } from '../features/competition/competition.state';
+import {
+  chooseFeaturedCompetition,
+  formatCompetitionDate,
+} from '../features/competition/competition.state';
 import AcademyLogo from '../components/branding/AcademyLogo';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './HomePage.module.scss';
@@ -112,8 +115,8 @@ export default function HomePage() {
                 <Link className={styles.secondaryButton} to="/competition">
                   კონკურსის დეტალები
                 </Link>
-
-              </div>            </div>
+              </div>{' '}
+            </div>
 
             <dl className={styles.competitionFacts}>
               <div>
@@ -132,7 +135,7 @@ export default function HomePage() {
           </article>
         </div>
       </section>
-      
+
       <section className={styles.importantInformation} aria-labelledby="information-title">
         <div className={styles.sectionInner}>
           <h2 id="information-title">მნიშვნელოვანი ინფორმაცია</h2>
