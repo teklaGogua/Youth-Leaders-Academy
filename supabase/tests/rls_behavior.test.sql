@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(16);
+select plan(19);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -206,6 +206,15 @@ select ok(
   (select count(*) > 0 from public.audit_logs),
   'administrators can read audit records'
 );
+
+select lives_ok($insert into public.participants (id, user_id, first_name, last_name)
+  values ('99999999-9999-4999-8999-999999999999', '44444444-4444-4444-8444-444444444444', 'Admin Insert', 'Test')$,
+  'administrator participant insert succeeds');
+select lives_ok($update public.participants set first_name = 'Admin Updated'
+  where user_id = '44444444-4444-4444-8444-444444444444'$,
+  'administrator participant update succeeds');
+select lives_ok($delete from public.participants where id = '99999999-9999-4999-8999-999999999999'$,
+  'administrator participant delete succeeds');
 
 reset role;
 select * from finish();
