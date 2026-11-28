@@ -177,7 +177,9 @@ describe('rendered participant profile', () => {
     expect(container.textContent).toContain(
       'მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.',
     );
-    const action = container.querySelector('button');
+    const action = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('ხელახალი დადასტურება'),
+    );
     expect(action?.textContent).toContain('ხელახალი დადასტურება');
     expect(container.querySelector('a[href="/registration"]')).toBeNull();
     expect(container.textContent).toContain('რეგისტრაცია დასრულებულია');
