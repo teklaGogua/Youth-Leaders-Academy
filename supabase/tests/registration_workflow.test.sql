@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(53);
+select plan(54);
 
 update public.legal_documents set approved_at = now() where is_current;
 
