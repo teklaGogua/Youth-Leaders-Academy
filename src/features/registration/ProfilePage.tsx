@@ -249,6 +249,7 @@ export default function ProfilePage() {
       row.guardian_verified_email === row.guardian_email &&
       row.parental_consent_at,
   );
+  const guardianReverificationPending = isGuardianReverificationPending(row);
   return (
     <main className={styles.page}>
       <div className={styles.wrap}>
@@ -362,6 +363,12 @@ export default function ProfilePage() {
                       </div>
                     );
                   })}
+                  {section === 'guardian' && guardianReverificationPending && (
+                    <div className={styles.guardianWarning} role="alert">
+                      <p>მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.</p>
+                      <Link className={styles.primary} to="/registration" state={{ resumeGuardianVerification: true }}>ხელახალი დადასტურება</Link>
+                    </div>
+                  )}
                   {section === 'guardian' && (
                     <div>
                       <dt>დადასტურება</dt>

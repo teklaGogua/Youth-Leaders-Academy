@@ -154,7 +154,7 @@ export function RegistrationPage() {
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
-          setStep(getNextRegistrationStep(registrationResult.data));
+          setStep(location.state?.resumeGuardianVerification ? 3 : getNextRegistrationStep(registrationResult.data));
         } else {
           const fullName = String(user.user_metadata.full_name ?? '')
             .trim()
