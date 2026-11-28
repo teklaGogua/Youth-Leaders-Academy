@@ -252,7 +252,13 @@ export default function ProfilePage() {
       );
       if (sendError) {
         const message = sendError.message ?? '';
-        if (message.includes('429') || message.toLowerCase().includes('too many')) {
+        const context = (sendError as { context?: unknown }).context;
+        const status = context instanceof Response ? context.status : undefined;
+        if (
+          status === 429 ||
+          message.includes('429') ||
+          message.toLowerCase().includes('too many')
+        ) {
           setGuardianCooldownUntil(Date.now() + 15 * 60 * 1000);
           throw new Error('შეტყობინებების ლიმიტი ამოიწურა. ხელახლა გაგზავნა 15 წუთში იქნება შესაძლებელი.');
         }
