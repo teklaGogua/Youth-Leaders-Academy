@@ -1,7 +1,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(37);
+select plan(61);
+
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -28,6 +29,18 @@ insert into public.participant_registrations (user_id)
 values ('88888888-8888-4888-8888-888888888888');
 
 
+select ok(
+  (select count(*) >= 3 and bool_and(approved_at is null)
+   from public.legal_documents where is_current),
+  'current placeholder legal documents remain explicitly unapproved'
+);
+select is(
+  (select count(*)::integer from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind = 'f'
+     and lower(pg_get_functiondef(p.oid)) like '%approved_at is not null%'),
+  0, 'registration and consent functions do not require legal-document approval'
+);
 select has_table('public', 'participant_registrations', 'registration table exists');
 select has_table('public', 'guardian_verification_tokens', 'guardian token table exists');
 select ok(not has_table_privilege('authenticated', 'public.participant_registrations', 'INSERT'),
@@ -44,6 +57,8 @@ select ok(has_function_privilege('service_role', 'public.validate_guardian_decis
   'the edge-function service role can validate guardian decision tokens');
 select ok(has_function_privilege('service_role', 'public.confirm_guardian_decision(text,boolean,text,text,text)', 'EXECUTE'),
   'the edge-function service role can record guardian decisions');
+select ok(has_function_privilege('authenticated', 'public.has_current_guardian_consent(uuid)', 'EXECUTE'),
+  'participants can check the current guardian-consent gate');
 select ok(has_function_privilege('authenticated', 'public.save_participant_registration_step(integer,jsonb)', 'EXECUTE'),
   'participants can save registration steps through the guarded RPC');
 select ok(has_function_privilege('authenticated', 'public.complete_participant_registration()', 'EXECUTE'),
@@ -108,6 +123,13 @@ select is(
     where user_id = '99999999-9999-4999-8999-999999999999'),
   true, 'guardian email verification and explicit consent are recorded atomically'
 );
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
+select is(public.has_current_guardian_consent('99999999-9999-4999-8999-999999999999'::uuid),
+  true, 'current guardian consent is recognized for consent-gated actions');
+reset role;
 reset role;
 set local role service_role;
 select is(public.confirm_guardian_decision(repeat('a', 64), true, '0.1-placeholder', '0.1-placeholder', '0.1-placeholder'),
@@ -236,6 +258,133 @@ select is(
    where user_id = '99999999-9999-4999-8999-999999999999'),
   true, 'completion timestamp is persisted'
 );
+
+
+-- Profile editing regression coverage on a completed participant.
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
+select lives_ok(
+  $test$select public.update_participant_profile('personal', '{"firstName":"Ana","lastName":"Test","age":"14","biography":"A participant biography updated."}'::jsonb)$test$,
+  'personal profile edit succeeds after registration completion'
+);
+select is((select completed_at is not null from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'ordinary personal edit preserves completed registration');
+select lives_ok(
+  $test$select public.update_participant_profile('education', '{"school":"Updated School","grade":"11","teacherName":"Updated Teacher"}'::jsonb)$test$,
+  'educational profile edit saves directly after registration completion'
+);
+select is((select school = 'Updated School' and grade = '11' and teacher_name = 'Updated Teacher'
+    and completed_at is not null from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'educational profile edit preserves historical registration completion');
+
+select throws_ok(
+  $test$select public.update_participant_profile('guardian', '{"guardianFullName":"Parent Test","guardianPhone":"+995555123456","guardianEmail":"invalid-email"}'::jsonb)$test$,
+  '23514', null, 'guardian profile rejects malformed email addresses'
+);
+reset role;
+create temporary table participant_legal_acceptance_snapshot as
+select terms_version, terms_accepted_at, privacy_version, privacy_accepted_at, completed_at
+from public.participant_registrations
+where user_id = '99999999-9999-4999-8999-999999999999';
+
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent@example.test',repeat('z',64),'verification',now()+interval '30 minutes');
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
+select lives_ok(
+  $test$select public.update_participant_profile('guardian', '{"guardianFullName":"Parent Changed","guardianPhone":"+995555123457","guardianEmail":"parent.changed@example.test"}'::jsonb)$test$,
+  'valid changed guardian details can be saved'
+);
+reset role;
+select is((select used_at is not null from public.guardian_verification_tokens
+  where token_hash = repeat('z',64)), true,
+  'guardian details edit invalidates the prior outstanding verification link');
+select is((select guardian_verified_at is null and guardian_verified_email is null
+    and parental_consent_at is null and parental_consent_rejected_at is null
+    and guardian_consent_pending_at is not null
+    and completed_at is not null and step_4_completed_at is not null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian profile edit tracks pending consent while preserving historical completion');
+
+select is((select r.completed_at = snapshot.completed_at
+    from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
+    where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve the original registration completion timestamp');
+select is((select terms_version = '0.1-placeholder' and terms_accepted_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve participant Terms acceptance when its version is unchanged');
+select is((select r.terms_accepted_at = snapshot.terms_accepted_at
+    from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
+    where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve the original Terms acceptance timestamp');
+select is((select privacy_version = '0.1-placeholder' and privacy_accepted_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve participant Privacy acceptance when its version is unchanged');
+select is((select r.privacy_accepted_at = snapshot.privacy_accepted_at
+    from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
+    where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve the original Privacy acceptance timestamp');
+
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent.changed@example.test',repeat('x',64),'verification',now()+interval '30 minutes');
+set local role service_role;
+select is(public.confirm_guardian_decision(repeat('x',64), false, null, null, null),
+  'success'::text, 'a completed participant guardian rejection is recorded without reopening registration');
+reset role;
+select is((select completed_at is not null and guardian_consent_pending_at is not null
+    and parental_consent_at is null and parental_consent_rejected_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian rejection preserves historical completion and leaves consent pending');
+
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent.changed@example.test',repeat('y',64),'verification',now()+interval '30 minutes');
+set local role service_role;
+select is(public.confirm_guardian_decision(repeat('y',64), true,
+  '0.1-placeholder','0.1-placeholder','0.1-placeholder'),
+  'success'::text, 'renewed guardian decision succeeds without repeating unchanged participant acceptances');
+reset role;
+select is((select step_4_completed_at is not null and terms_accepted_at is not null
+    and privacy_accepted_at is not null and completed_at is not null
+    and guardian_consent_pending_at is null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'renewed guardian consent clears pending state while preserving historical completion');
+
+update public.legal_documents set version = '0.2-terms-test'
+where document_type = 'terms' and is_current;
+select is((select terms_version is null and terms_accepted_at is null
+    and privacy_version = '0.1-placeholder' and privacy_accepted_at is not null
+    and parental_consent_at is null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a Terms version change invalidates only Terms acceptance and the guardian decision');
+
+select is((select completed_at is not null and guardian_consent_pending_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a legal-version change preserves historical completion and marks guardian consent pending');
+
+update public.legal_documents set version = '0.1-placeholder'
+where document_type = 'terms' and is_current;
+update public.legal_documents set version = '0.2-privacy-test'
+where document_type = 'privacy' and is_current;
+select is((select terms_version is null and privacy_version is null
+    and privacy_accepted_at is null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'a Privacy version change independently invalidates Privacy acceptance without restoring stale Terms acceptance');
+update public.legal_documents set version = '0.1-placeholder'
+where document_type = 'privacy' and is_current;
+
+
 
 select * from finish();
 rollback;

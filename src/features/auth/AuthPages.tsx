@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import LineIcon from '../../components/ui/LineIcon';
 import Button from '../../components/ui/Button';
 import { supabase } from '../../lib/supabase';
 import { processAuthCallback } from './auth.callback';
 import {
-  getHomeRouteForRole,
-  isSafeRedirectPath,
+  getAuthenticatedHomeRoute,
   loginSchema,
   passwordResetSchema,
   recoverySchema,
@@ -135,7 +134,6 @@ function getValidationErrors(error: { issues: { path: PropertyKey[]; message: st
 
 export function LoginPage() {
   const { user, role, loading, profileError, configured, signIn, signOut } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -144,10 +142,10 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && user && role) navigate(getHomeRouteForRole(role), { replace: true });
+    if (!loading && user && role) navigate(getAuthenticatedHomeRoute(), { replace: true });
   }, [loading, user, role, navigate]);
 
-  if (user && role) return <Navigate to={getHomeRouteForRole(role)} replace />;
+  if (user && role) return <Navigate to={getAuthenticatedHomeRoute()} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,8 +159,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(result.data.email, result.data.password);
-      const from = (location.state as { from?: unknown } | null)?.from;
-      navigate(isSafeRedirectPath(from) ? from : '/dashboard', { replace: true });
+      navigate(getAuthenticatedHomeRoute(), { replace: true });
     } catch (error) {
       setMessage(getGeorgianAuthError(error, 'login'));
     } finally {

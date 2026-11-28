@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { Json, LegalDocument, ParticipantRegistration } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 import {
@@ -15,6 +15,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { registrationSchema } from '../auth/auth.schemas';
 import { getNextRegistrationStep } from './registration.progress';
 import {
+  getGuardianConfirmationDestination,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
 } from './guardian-verification';
@@ -100,6 +101,7 @@ function mapRegistration(row: ParticipantRegistration): RegistrationFormValues {
 
 export function RegistrationPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, role, loading: authLoading, profileError, configured, signUp, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountFirstName, setAccountFirstName] = useState('');
@@ -154,7 +156,11 @@ export function RegistrationPage() {
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
-          setStep(getNextRegistrationStep(registrationResult.data));
+          setStep(
+            location.state?.resumeGuardianVerification
+              ? 3
+              : getNextRegistrationStep(registrationResult.data),
+          );
         } else {
           const fullName = String(user.user_metadata.full_name ?? '')
             .trim()
@@ -174,7 +180,7 @@ export function RegistrationPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, location.state, navigate]);
 
   const terms = useMemo(
     () => documents.find((document) => document.document_type === 'terms'),
@@ -285,7 +291,7 @@ export function RegistrationPage() {
       ) {
         const { error: completeError } = await supabase.rpc('complete_participant_registration');
         if (completeError) throw completeError;
-        navigate('/dashboard', { replace: true });
+        navigate('/', { replace: true });
       } else {
         setMessage(
           'თქვენი შეთანხმებები შენახულია. რეგისტრაციის დასასრულებლად საჭიროა მშობლის/მეურვის თანხმობა ერთი ელფოსტის ბმულიდან.',
@@ -387,9 +393,10 @@ export function RegistrationPage() {
       setAccountMessage(
         requiresConfirmation
           ? 'ანგარიში შეიქმნა. რეგისტრაციის გასაგრძელებლად შეამოწმეთ ელფოსტა და დაადასტურეთ მისამართი. ' +
-              'ბმული დაგაბრუნებთ ამავე რეგისტრაციის გვერდზე.'
-          : 'ანგარიში შეიქმნა. იტვირთება თქვენი რეგისტრაცია…',
+              'დადასტურების შემდეგ რეგისტრაციის გვერდზე გააგრძელებთ პირადი ინფორმაციის შევსებას.'
+          : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
+      if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
       setAccountError(
         createError instanceof Error
@@ -515,7 +522,7 @@ export function RegistrationPage() {
   }
   if (!supabase) return <p role="alert">სისტემასთან კავშირი ამჟამად მიუწვდომელია.</p>;
   if (loading) return <p role="status">რეგისტრაციის მონაცემები იტვირთება…</p>;
-  if (registration?.completed_at) return <Navigate to="/dashboard" replace />;
+  if (registration?.completed_at) return <Navigate to="/" replace />;
 
   return (
     <main className={styles.page}>
@@ -741,6 +748,7 @@ export function RegistrationPage() {
 }
 
 export function GuardianVerificationPage() {
+  const navigate = useNavigate();
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -811,6 +819,7 @@ export function GuardianVerificationPage() {
     } else {
       setDecision(value);
       window.history.replaceState(null, '', window.location.pathname);
+      navigate(getGuardianConfirmationDestination(data.registrationCompleted), { replace: true });
     }
     setSubmitting(false);
   }
