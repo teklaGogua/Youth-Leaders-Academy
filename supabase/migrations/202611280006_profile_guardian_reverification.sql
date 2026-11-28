@@ -290,3 +290,84 @@ with check (
   )
   and public.has_current_guardian_consent((select auth.uid()))
 );
+
+-- Legal document publication also invalidates stale consent for participants whose
+-- initial registration was already completed, without rewriting that history.
+create or replace function public.invalidate_incomplete_legal_acceptance()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_terms_version text;
+  v_privacy_version text;
+  v_guardian_consent_version text;
+begin
+  select version into v_terms_version
+  from public.legal_documents
+  where document_type = 'terms' and is_current and approved_at is not null
+  order by created_at desc limit 1;
+  select version into v_privacy_version
+  from public.legal_documents
+  where document_type = 'privacy' and is_current and approved_at is not null
+  order by created_at desc limit 1;
+  select version into v_guardian_consent_version
+  from public.legal_documents
+  where document_type = 'guardian_consent' and is_current and approved_at is not null
+  order by created_at desc limit 1;
+
+  update public.participant_registrations r
+  set terms_version = case
+        when r.terms_accepted_at is not null and r.terms_version = v_terms_version
+          then r.terms_version else null end,
+      terms_accepted_at = case
+        when r.terms_accepted_at is not null and r.terms_version = v_terms_version
+          then r.terms_accepted_at else null end,
+      privacy_version = case
+        when r.privacy_accepted_at is not null and r.privacy_version = v_privacy_version
+          then r.privacy_version else null end,
+      privacy_accepted_at = case
+        when r.privacy_accepted_at is not null and r.privacy_version = v_privacy_version
+          then r.privacy_accepted_at else null end,
+      parental_consent_at = case
+        when r.parental_consent_at is not null
+          and r.parental_consent_terms_version = v_terms_version
+          and r.parental_consent_privacy_version = v_privacy_version
+          and r.parental_consent_version = v_guardian_consent_version
+          then r.parental_consent_at else null end,
+      parental_consent_terms_version = case
+        when r.parental_consent_at is not null
+          and r.parental_consent_terms_version = v_terms_version
+          and r.parental_consent_privacy_version = v_privacy_version
+          and r.parental_consent_version = v_guardian_consent_version
+          then r.parental_consent_terms_version else null end,
+      parental_consent_privacy_version = case
+        when r.parental_consent_at is not null
+          and r.parental_consent_terms_version = v_terms_version
+          and r.parental_consent_privacy_version = v_privacy_version
+          and r.parental_consent_version = v_guardian_consent_version
+          then r.parental_consent_privacy_version else null end,
+      parental_consent_version = case
+        when r.parental_consent_at is not null
+          and r.parental_consent_terms_version = v_terms_version
+          and r.parental_consent_privacy_version = v_privacy_version
+          and r.parental_consent_version = v_guardian_consent_version
+          then r.parental_consent_version else null end,
+      guardian_consent_pending_at = case
+        when r.parental_consent_at is not null
+          and r.parental_consent_terms_version = v_terms_version
+          and r.parental_consent_privacy_version = v_privacy_version
+          and r.parental_consent_version = v_guardian_consent_version
+          then null else coalesce(r.guardian_consent_pending_at, now()) end,
+      updated_at = now()
+  where r.guardian_verified_at is not null
+     or r.parental_consent_at is not null
+     or r.completed_at is not null;
+
+  return null;
+end;
+$$;
+
+revoke all on function public.invalidate_incomplete_legal_acceptance()
+  from public, anon, authenticated;
