@@ -29,6 +29,8 @@ Public information pages work without Supabase credentials. Login and registrati
 
 ## Scripts
 
+Local Supabase CLI/Docker is optional on the owner's laptop; GitHub Actions runs the database migration and pgTAP suite for pull requests. Hosted SQL Editor deployment instructions are in docs/COMPETITION_REGISTRATION.md.
+
 - `npm run format` – format source files with Prettier
 - `npm run format:check` – verify formatting without modifying files
 - `npm run typecheck` – TypeScript check

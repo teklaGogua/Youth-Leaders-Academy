@@ -104,8 +104,11 @@ begin
   if v_competition.fee is distinct from 0::numeric then
     raise exception 'Only free competitions can be registered' using errcode = '23514';
   end if;
-  if (v_competition.registration_start is not null and v_competition.registration_start > now())
-    or (v_competition.registration_end is not null and v_competition.registration_end < now()) then
+  if v_competition.registration_start is null
+    or v_competition.registration_end is null
+    or v_competition.registration_start > v_competition.registration_end
+    or v_competition.registration_start > now()
+    or v_competition.registration_end < now() then
     raise exception 'Competition registration period is closed' using errcode = '23514';
   end if;
 
@@ -173,9 +176,7 @@ begin
 
   select * into v_competition from public.competitions
   where id=v_competition_id for update;
-  if not found or v_competition.status <> 'published'::public.competition_status
-    or (v_competition.registration_start is not null and v_competition.registration_start > now())
-    or (v_competition.registration_end is not null and v_competition.registration_end < now()) then
+  if not found then
     raise exception 'Competition registration period is closed' using errcode = '23514';
   end if;
 
@@ -186,6 +187,14 @@ begin
   end if;
   if v_application.status = 'cancelled'::public.application_status then
     return to_jsonb(v_application);
+  end if;
+  if v_competition.status <> 'published'::public.competition_status
+    or v_competition.registration_start is null
+    or v_competition.registration_end is null
+    or v_competition.registration_start > v_competition.registration_end
+    or v_competition.registration_start > now()
+    or v_competition.registration_end < now() then
+    raise exception 'Competition registration period is closed' using errcode = '23514';
   end if;
   if v_application.status <> 'registered'::public.application_status then
     raise exception 'Only registered applications can be cancelled' using errcode = '23514';

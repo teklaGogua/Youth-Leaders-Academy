@@ -2,7 +2,7 @@
 
 ## Workflow and eligibility
 
-Participants can register immediately, without administrator approval, for a free competition only when the account is authenticated and has the server-recorded completed participant registration, current guardian verification/consent and current terms/privacy/guardian-consent versions. The competition must be published and its registration window open. Draft, archived, paid, future and closed competitions are rejected by the database RPC.
+Participants can register immediately, without administrator approval, for a free competition only when the account is authenticated and has the server-recorded completed participant registration, current guardian verification/consent and current terms/privacy/guardian-consent versions. The competition must be published and its registration window open. Both registration_start and registration_end must be set, and the current time must fall within those bounds; missing dates fail closed. Draft, archived, paid, future and closed competitions are rejected by the database RPC.
 
 A participant has one row per competition, protected by the existing unique (participant_id, competition_id) constraint. The supported participant transitions are:
 

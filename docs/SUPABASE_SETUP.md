@@ -33,30 +33,19 @@ Only the public publishable/anon key belongs in `VITE_` variables. Never use `se
 
 Public information pages run without Supabase configuration. Login and registration remain disabled until both variables are supplied. The environment validator rejects a partially configured pair.
 
-## 3. Apply migrations locally first
+## 3. Optional local database verification
 
-Install Docker Desktop and the Supabase CLI, then run from the repository root:
+A local Supabase stack is optional. The owner does not need Docker, the Supabase CLI or a local database to develop the frontend or apply hosted changes. GitHub Actions starts a temporary Supabase stack and runs migrations plus pgTAP tests for pull requests.
 
-```bash
+If a developer chooses to run database tests locally, the optional commands are:
+
+~~~bash
 npx supabase start
-npx supabase status
 npx supabase db reset
 npx supabase test db
-```
+~~~
 
-`db reset` recreates the local database, applies all migrations and loads the synthetic `supabase/seed.sql` dataset. The local config targets PostgreSQL 17 to match the hosted project. Do not upgrade the remote database as part of this phase. `db reset` is destructive to the local database only. Never run it against production.
-
-To use the remote development project after reviewing the target project reference:
-
-```bash
-npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase migration list
-npx supabase db push --dry-run
-npx supabase db push
-```
-
-Review the migration list, dry-run output and target project before confirming `db push`. Seed data is for local/demo use and is not applied by `db push`.
+Never run db reset against a hosted project. For the current hosted Phase 7 rollout, use the exact SQL Editor instructions in [COMPETITION_REGISTRATION.md](./COMPETITION_REGISTRATION.md). Do not use db push or migration repair for this project; the owner applies the new migration SQL manually and does not want hosted migration history reconciled.
 
 ## Hosted project: read-only verification
 
@@ -83,22 +72,11 @@ select 'participants' table_name,count(*) row_count from public.participants uni
 
 Catalog queries confirm policy/grant configuration, not live per-user isolation. Hosted RLS behavior is exercised in CI using synthetic users and rolled-back transactions. For hosted live testing, use a separate test project or dedicated accounts and authenticated sessions; do not impersonate JWTs in the production SQL editor or write test rows into production.
 
-## Migration history reconciliation after manual application
+## Hosted migration handling
 
-The owner reports that all three migration SQL files were manually applied via hosted SQL Editor. The schema files remain the source of truth; manual SQL execution does not automatically register versions in CLI migration history.
+The hosted project has historical migrations applied manually. Do not reapply Phase 4–6 migrations, edit hosted migration history, or run migration repair. For Phase 7, apply only the new numbered SQL files one at a time through Supabase Dashboard → SQL Editor, following [COMPETITION_REGISTRATION.md](./COMPETITION_REGISTRATION.md).
 
-Supabase officially supports `supabase migration repair` for reconciling history after verifying the schema is already applied. This adjusts migration tracking only; it does not execute migrations. CLI use is currently blocked by Windows security. Do not directly edit the history table or reapply migrations. Use an approved machine where the CLI is permitted, first confirm the linked project and migration list, and inspect `supabase migration repair --help` for installed version syntax.
-
-```powershell
-supabase login
-supabase link --project-ref YOUR_PROJECT_REF
-supabase migration list --remote
-# Only after confirming all 3 files' SQL is already applied:
-supabase migration repair --status applied 202611260001 202611260002 202611260003 --remote
-supabase migration list --remote
-```
-
-\n## 4. Frontend checks
+## 4. Frontend checks
 
 ```bash
 npm ci

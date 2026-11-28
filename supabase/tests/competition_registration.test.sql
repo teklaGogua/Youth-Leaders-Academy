@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(36);
+select plan(37);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at
@@ -57,7 +57,8 @@ insert into public.competitions(id,slug,title,registration_start,registration_en
  ('c1000000-0000-4000-8000-000000000003','phase7-archived','Phase 7 archived',now()-interval '1 day',now()+interval '1 day',0,'archived'),
  ('c1000000-0000-4000-8000-000000000004','phase7-closed','Phase 7 closed',now()-interval '2 days',now()-interval '1 day',0,'published'),
  ('c1000000-0000-4000-8000-000000000005','phase7-paid','Phase 7 paid',now()-interval '1 day',now()+interval '1 day',25,'published'),
- ('c1000000-0000-4000-8000-000000000006','phase7-pending','Phase 7 pending status',now()-interval '1 day',now()+interval '1 day',0,'published');
+ ('c1000000-0000-4000-8000-000000000006','phase7-pending','Phase 7 pending status',now()-interval '1 day',now()+interval '1 day',0,'published'),
+ ('c1000000-0000-4000-8000-000000000007','phase7-no-window','Phase 7 missing dates',null,null,0,'published');
 
 insert into public.applications(id,participant_id,competition_id,status) values
  ('d1000000-0000-4000-8000-000000000001','b1000000-0000-4000-8000-000000000001',
@@ -159,6 +160,8 @@ select throws_ok($test$select public.register_for_competition('c1000000-0000-400
  '23514',null,'closed competition rejected');
 select throws_ok($test$select public.register_for_competition('c1000000-0000-4000-8000-000000000005'::uuid)$test$,
  '23514',null,'paid competition rejected');
+select throws_ok($test$select public.register_for_competition('c1000000-0000-4000-8000-000000000007'::uuid)$test$,
+ '23514',null,'competition without an explicit registration window is rejected');
 select throws_ok($test$select public.cancel_competition_registration('d1000000-0000-4000-8000-000000000003'::uuid)$test$,
  '23514',null,'closed-period cancellation rejected');
 

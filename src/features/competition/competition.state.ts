@@ -1,6 +1,5 @@
 import type {
   ApplicationStatus,
-  CompetitionStatus,
   ParticipantRegistration,
 } from '../../lib/database.types';
 import type { CompetitionRecord, CompetitionApplication, LegalVersionMap } from './competition.types';
@@ -21,8 +20,10 @@ export function isCompetitionRegistrationOpen(
 ): boolean {
   return (
     competition.status === 'published' &&
-    (!competition.registration_start || new Date(competition.registration_start) <= now) &&
-    (!competition.registration_end || new Date(competition.registration_end) >= now)
+    competition.registration_start !== null &&
+    competition.registration_end !== null &&
+    new Date(competition.registration_start) <= now &&
+    new Date(competition.registration_end) >= now
   );
 }
 
@@ -146,7 +147,7 @@ export function chooseFeaturedCompetition(
   now = new Date(),
 ): CompetitionRecord | null {
   const published = competitions.filter(
-    (competition) => competition.status === ('published' satisfies CompetitionStatus),
+    (competition) => competition.status === 'published',
   );
   return (
     published.find(

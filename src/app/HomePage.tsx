@@ -133,7 +133,7 @@ export default function HomePage() {
       await registerForCompetition(competition.id);
       setNotice('კონკურსზე რეგისტრაცია წარმატებით დასრულდა.');
     } catch (error) {
-      setActionError(getCompetitionErrorMessage(error));
+      setActionError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -148,7 +148,7 @@ export default function HomePage() {
       setCancelDialogOpen(false);
       setNotice('კონკურსზე რეგისტრაცია წარმატებით გაუქმდა.');
     } catch (error) {
-      setCancelError(getCompetitionErrorMessage(error));
+      setCancelError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -176,7 +176,7 @@ export default function HomePage() {
             </div>
 
             <p className={styles.disclaimer}>
-              რეგისტრაციის ბოლო ვადა: დასაზუსტებელია (დროებითი ტექსტი)
+              რეგისტრაციის ბოლო ვადა: {formatCompetitionDate(competition?.registration_end ?? null)}
             </p>
           </div>
 

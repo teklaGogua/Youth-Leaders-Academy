@@ -151,8 +151,15 @@ export type Database = {
           participant_id: string;
           competition_id: string;
           status?: ApplicationStatus;
+          cancelled_at?: string | null;
+          last_registered_at?: string | null;
         };
-        Update: { status?: ApplicationStatus; updated_at?: string };
+        Update: {
+          status?: ApplicationStatus;
+          updated_at?: string;
+          cancelled_at?: string | null;
+          last_registered_at?: string | null;
+        };
         Relationships: [];
       };
       faq_entries: {

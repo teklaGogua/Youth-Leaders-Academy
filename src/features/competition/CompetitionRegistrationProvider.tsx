@@ -42,12 +42,12 @@ const CompetitionRegistrationContext = createContext<CompetitionRegistrationCont
 );
 
 export function getCompetitionErrorMessage(error: unknown): string {
-  const message =
-    typeof error === 'object' && error !== null && 'message' in error
-      ? String(error.message)
-      : error instanceof Error
-        ? error.message
-        : '';
+  let message = '';
+  if (error instanceof Error) {
+    message = error.message;
+  } else if (typeof error === 'object' && error !== null && 'message' in error) {
+    message = String(error.message);
+  }
 
   const normalized = message.toLowerCase();
   if (normalized.includes('incomplete')) {
@@ -77,6 +77,7 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const revision = useRef(0);
+  const userId = user?.id;
 
   const refresh = useCallback(async () => {
     if (authLoading) return;
@@ -102,7 +103,7 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
       if (currentRevision !== revision.current) return;
       setCompetitions(competitionRows ?? []);
 
-      if (!user || role !== 'participant') {
+      if (!userId || role !== 'participant') {
         setApplications([]);
         setRegistration(null);
         setLegalVersions({});
@@ -111,7 +112,7 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
 
       const [registrationResult, participantResult, legalResult] = await Promise.all([
         supabase.from('participant_registrations').select('*').maybeSingle(),
-        supabase.from('participants').select('id').eq('user_id', user.id).maybeSingle(),
+        supabase.from('participants').select('id').eq('user_id', userId).maybeSingle(),
         supabase.from('legal_documents').select('document_type,version').eq('is_current', true),
       ]);
       if (registrationResult.error) throw registrationResult.error;
@@ -146,7 +147,7 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
     } finally {
       if (currentRevision === revision.current) setLoading(false);
     }
-  }, [authLoading, role, user?.id]);
+  }, [authLoading, role, userId]);
 
   useEffect(() => {
     void refresh();
@@ -171,6 +172,17 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
       if (error) throw new Error(getCompetitionErrorMessage(error));
       const parsed = applicationSchema.safeParse(data);
       if (!parsed.success) throw new Error('განაცხადის პასუხის ფორმატი არასწორია.');
+      setApplications((current) => [
+        parsed.data,
+        ...current.filter(
+          (application) =>
+            application.id !== parsed.data.id &&
+            !(
+              application.participant_id === parsed.data.participant_id &&
+              application.competition_id === parsed.data.competition_id
+            ),
+        ),
+      ]);
       await refresh();
       return parsed.data;
     },
@@ -186,6 +198,11 @@ export function CompetitionRegistrationProvider({ children }: { children: ReactN
       if (error) throw new Error(getCompetitionErrorMessage(error));
       const parsed = applicationSchema.safeParse(data);
       if (!parsed.success) throw new Error('განაცხადის პასუხის ფორმატი არასწორია.');
+      setApplications((current) =>
+        current.map((application) =>
+          application.id === parsed.data.id ? parsed.data : application,
+        ),
+      );
       await refresh();
       return parsed.data;
     },

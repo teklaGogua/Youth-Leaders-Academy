@@ -153,6 +153,12 @@ describe('competition eligibility state', () => {
         now,
       ),
     ).toBe(false);
+    expect(
+      isCompetitionRegistrationOpen(
+        { ...competition, registration_start: null },
+        now,
+      ),
+    ).toBe(false);
   });
 
   it('prefers an open free published competition for the homepage section', () => {

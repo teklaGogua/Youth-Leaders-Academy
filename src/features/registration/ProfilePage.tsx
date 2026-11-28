@@ -520,7 +520,7 @@ export default function ProfilePage() {
             {applicationsLoadError && (
               <p className={styles.error} role="alert">{applicationsLoadError}</p>
             )}
-            {applicationsLoading ? (
+            {applicationsLoadError ? null : applicationsLoading ? (
               <p role="status">განაცხადები იტვირთება…</p>
             ) : applications.filter((application) => application.status !== 'cancelled').length ? (
               <div className={styles.applicationList}>
@@ -531,14 +531,13 @@ export default function ProfilePage() {
                       (item) => item.id === application.competition_id,
                     );
                     const tone = getApplicationStatusTone(application.status);
-                    const statusClass =
-                      tone === 'success'
-                        ? styles.applicationStatusSuccess
-                        : tone === 'info'
-                          ? styles.applicationStatusInfo
-                          : tone === 'danger'
-                            ? styles.applicationStatusDanger
-                            : styles.applicationStatusNeutral;
+                    const statusClasses: Record<typeof tone, string> = {
+                      success: styles.applicationStatusSuccess,
+                      info: styles.applicationStatusInfo,
+                      danger: styles.applicationStatusDanger,
+                      neutral: styles.applicationStatusNeutral,
+                    };
+                    const statusClass = statusClasses[tone];
                     const canCancel =
                       application.status === 'registered' &&
                       Boolean(competition && isCompetitionRegistrationOpen(competition));
@@ -554,7 +553,11 @@ export default function ProfilePage() {
                         <dl className={styles.applicationDetails}>
                           <div>
                             <dt>რეგისტრაციის თარიღი</dt>
-                            <dd>{new Date(application.created_at).toLocaleDateString('ka-GE')}</dd>
+                            <dd>
+                              {new Date(
+                                application.last_registered_at ?? application.created_at,
+                              ).toLocaleDateString('ka-GE')}
+                            </dd>
                           </div>
                           <div>
                             <dt>მონაწილეობა</dt>

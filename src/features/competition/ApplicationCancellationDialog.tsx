@@ -33,6 +33,8 @@ export default function ApplicationCancellationDialog({
     const previousFocus = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const focusableSelector =
       'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
     const getFocusable = () =>
@@ -67,6 +69,7 @@ export default function ApplicationCancellationDialog({
     dialog.addEventListener('keydown', handleKeyDown);
     return () => {
       dialog.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousBodyOverflow;
       previousFocus?.focus();
     };
   }, []);
@@ -82,6 +85,7 @@ export default function ApplicationCancellationDialog({
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
+        aria-busy={isSubmitting}
         aria-labelledby={titleId}
         aria-describedby={messageId}
         tabIndex={-1}
