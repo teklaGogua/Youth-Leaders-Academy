@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { Json, LegalDocument, ParticipantRegistration } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 import {
@@ -99,7 +99,7 @@ function mapRegistration(row: ParticipantRegistration): RegistrationFormValues {
 }
 
 export function RegistrationPage() {
-  const navigate = useNavigate();
+  const navigate = useNavigate();\n  const location = useLocation();
   const { user, role, loading: authLoading, profileError, configured, signUp, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountFirstName, setAccountFirstName] = useState('');
@@ -174,7 +174,7 @@ export function RegistrationPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, location.state]);
 
   const terms = useMemo(
     () => documents.find((document) => document.document_type === 'terms'),

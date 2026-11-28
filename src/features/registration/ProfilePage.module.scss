@@ -227,3 +227,27 @@
     align-items: stretch;
   }
 }
+
+.guardianWarning {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--color-gold-200);
+  border-left: 4px solid var(--color-gold-200);
+  border-radius: var(--radius-md);
+  background: var(--color-gold-50);
+  color: var(--color-navy-700);
+}
+.guardianWarning p {
+  margin: 0;
+  line-height: 1.6;
+}
+.guardianWarning a {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .guardianWarning a {
+    width: 100%;
+  }
+}

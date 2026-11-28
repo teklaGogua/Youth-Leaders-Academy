@@ -9,6 +9,11 @@ import LineIcon from '../../components/ui/LineIcon';
 import styles from './ProfilePage.module.scss';
 
 type Section = 'personal' | 'education' | 'guardian';
+type GuardianProgress = Pick<ParticipantRegistration, 'completed_at' | 'step_3_completed_at' | 'guardian_verified_at' | 'guardian_verified_email' | 'guardian_email' | 'parental_consent_at'>;
+export function isGuardianReverificationPending(row: GuardianProgress | null) {
+  if (!row || row.completed_at || !row.step_3_completed_at) return false;
+  return !(row.guardian_verified_at && row.guardian_verified_email === row.guardian_email && row.parental_consent_at);
+}
 type Values = {
   firstName: string;
   lastName: string;
@@ -421,7 +426,7 @@ export default function ProfilePage() {
             </form>
           )}
         </section>
-        {row && !completed && (
+        {row && !completed && !guardianReverificationPending && (
           <section className={styles.resume}>
             <p>რეგისტრაციის გაგრძელება შეგიძლიათ შენახული მონაცემებიდან.</p>
             <Link className={styles.primary} to="/registration">
