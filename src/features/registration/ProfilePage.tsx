@@ -260,9 +260,13 @@ export default function ProfilePage() {
           message.toLowerCase().includes('too many')
         ) {
           setGuardianCooldownUntil(Date.now() + 15 * 60 * 1000);
-          throw new Error('შეტყობინებების ლიმიტი ამოიწურა. ხელახლა გაგზავნა 15 წუთში იქნება შესაძლებელი.');
+          throw new Error(
+            'შეტყობინებების ლიმიტი ამოიწურა. ხელახლა გაგზავნა 15 წუთში იქნება შესაძლებელი.',
+          );
         }
-        throw new Error('მეურვის ელფოსტის გაგზავნა ვერ მოხერხდა. შეამოწმეთ მისამართი და სცადეთ მოგვიანებით.');
+        throw new Error(
+          'მეურვის ელფოსტის გაგზავნა ვერ მოხერხდა. შეამოწმეთ მისამართი და სცადეთ მოგვიანებით.',
+        );
       }
       if (!data || data.sent !== true) {
         if (data?.alreadyCompleted) {
