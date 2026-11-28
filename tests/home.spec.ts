@@ -100,7 +100,9 @@ test('competition page displays deterministic competition content and registrati
 
   await page.goto('/competition');
 
-  await expect(page.getByText('Deterministic competition description for this test.')).toBeVisible();
+  await expect(
+    page.getByText('Deterministic competition description for this test.'),
+  ).toBeVisible();
   await expect(page.locator('#registration')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'რეგისტრაცია' })).toBeVisible();
 });
