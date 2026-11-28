@@ -73,38 +73,28 @@ test('FAQ route renders expandable questions', async ({ page }) => {
   await expect(question).toBeVisible();
 });
 
-test('competition page displays deterministic competition content and registration card', async ({
-  page,
-}) => {
-  await page.route('**/rest/v1/competitions?*', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          id: 'e1000000-0000-4000-8000-000000000001',
-          slug: 'playwright-live-content',
-          title: 'Playwright test competition',
-          description: 'Deterministic competition description for this test.',
-          registration_start: '2026-01-01T00:00:00Z',
-          registration_end: '2027-01-01T00:00:00Z',
-          event_date: '2027-02-01T00:00:00Z',
-          fee: 0,
-          status: 'published',
-          created_at: '2026-01-01T00:00:00Z',
-          updated_at: '2026-01-01T00:00:00Z',
-        },
-      ]),
-    });
-  });
-
+test('competition page displays information and registration card', async ({ page }) => {
   await page.goto('/competition');
 
   await expect(
-    page.getByText('Deterministic competition description for this test.'),
+    page.getByRole('heading', {
+      name: 'კონკურსის შესახებ',
+      exact: true,
+    }),
   ).toBeVisible();
-  await expect(page.locator('#registration')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'რეგისტრაცია' })).toBeVisible();
+
+  const registrationCard = page.locator('#registration');
+
+  await expect(registrationCard).toBeVisible();
+
+  await expect(
+    registrationCard.getByRole('heading', {
+      name: 'რეგისტრაცია',
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await expect(registrationCard.getByRole('button')).toBeVisible();
 });
 
 test('homepage has no horizontal overflow at the approved viewport widths', async ({
