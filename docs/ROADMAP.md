@@ -17,6 +17,7 @@ Implementation is on feat/competition-registration and targets one PR to main.
 - Hosted migrations are applied manually by the owner in SQL Editor; no Edge Function change is required.
 
 Before release:
+
 1. Apply only Phase 7 migrations 009–012, in order, to the hosted database. Migration 012 reconciles the previously identified duplicate participant administrator write-policy names. Do not re-run Phase 6 migrations.
 2. Create a temporary free published competition using the documented SQL Editor query.
 3. Complete the manual acceptance checklist and review CI results.
