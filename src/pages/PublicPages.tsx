@@ -225,7 +225,9 @@ export function CompetitionPage() {
               <p>{getApplicationStatusLabel(application.status)}</p>
             )}
             <button
-              className={styles.sidebarButton}
+              className={`${styles.sidebarButton} ${
+                actionState === 'registered' ? styles.cancelButton : ''
+              }`}
               type="button"
               disabled={
                 loading ||

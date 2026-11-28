@@ -261,6 +261,7 @@
 
 .competitionMain {
   display: grid;
+  min-height: 0;
   gap: 32px;
 }
 
@@ -503,6 +504,21 @@
   width: 100%;
   background: var(--color-navy-700);
   color: var(--color-white);
+  cursor: pointer;
+}
+
+.registrationCard .sidebarButton {
+  margin-top: 16px;
+}
+
+.sidebarButton.cancelButton {
+  background: var(--color-danger-text);
+  color: var(--color-white);
+}
+
+.sidebarButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .chatCard {
@@ -625,6 +641,7 @@
 
   .competitionContent {
     margin-top: 32px;
+    gap: 24px;
   }
 
   .finalCallout {

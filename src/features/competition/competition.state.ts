@@ -155,8 +155,25 @@ export function chooseFeaturedCompetition(
 
 export function formatCompetitionDate(value: string | null): string {
   if (!value) return 'დასაზუსტებელია';
+
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'დასაზუსტებელია' : date.toLocaleDateString('ka-GE');
+
+  if (Number.isNaN(date.getTime())) {
+    return 'დასაზუსტებელია';
+  }
+
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Tbilisi',
+  }).formatToParts(date);
+
+  const day = parts.find((part) => part.type === 'day')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const year = parts.find((part) => part.type === 'year')?.value;
+
+  return `${day}.${month}.${year}`;
 }
 
 export function findActiveApplication(
