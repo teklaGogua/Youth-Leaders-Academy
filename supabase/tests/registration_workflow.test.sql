@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(43);
+select plan(47);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -273,6 +273,29 @@ select is((select guardian_verified_at is null and guardian_verified_email is nu
   from public.participant_registrations
   where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian details edit clears previous verification, consent and registration completion');
+
+select is((select terms_version = '0.1-placeholder' and terms_accepted_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve participant Terms acceptance when its version is unchanged');
+select is((select privacy_version = '0.1-placeholder' and privacy_accepted_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve participant Privacy acceptance when its version is unchanged');
+
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent.changed@example.test',repeat('y',64),'verification',now()+interval '30 minutes');
+set local role service_role;
+select is(public.confirm_guardian_decision(repeat('y',64), true,
+  '0.1-placeholder','0.1-placeholder','0.1-placeholder'),
+  'success'::text, 'renewed guardian decision succeeds without repeating unchanged participant acceptances');
+reset role;
+select is((select step_4_completed_at is not null and terms_accepted_at is not null
+    and privacy_accepted_at is not null and completed_at is null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'renewed guardian consent restores step four while preserving participant acceptance timestamps');
+
 
 select * from finish();
 rollback;
