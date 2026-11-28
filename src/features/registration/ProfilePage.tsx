@@ -184,9 +184,16 @@ export default function ProfilePage() {
       }
       setLoading(false);
     }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
     void load();
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       active = false;
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [user?.id]);
   function beginEdit(section: Section) {
