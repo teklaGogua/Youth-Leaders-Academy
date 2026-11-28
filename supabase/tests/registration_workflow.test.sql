@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(52);
+select plan(53);
 
 update public.legal_documents set approved_at = now() where is_current;
 
@@ -46,6 +46,8 @@ select ok(has_function_privilege('service_role', 'public.validate_guardian_decis
   'the edge-function service role can validate guardian decision tokens');
 select ok(has_function_privilege('service_role', 'public.confirm_guardian_decision(text,boolean,text,text,text)', 'EXECUTE'),
   'the edge-function service role can record guardian decisions');
+select ok(has_function_privilege('authenticated', 'public.has_current_guardian_consent(uuid)', 'EXECUTE'),
+  'participants can check the current guardian-consent gate');
 select ok(has_function_privilege('authenticated', 'public.save_participant_registration_step(integer,jsonb)', 'EXECUTE'),
   'participants can save registration steps through the guarded RPC');
 select ok(has_function_privilege('authenticated', 'public.complete_participant_registration()', 'EXECUTE'),
@@ -110,6 +112,9 @@ select is(
     where user_id = '99999999-9999-4999-8999-999999999999'),
   true, 'guardian email verification and explicit consent are recorded atomically'
 );
+reset role;
+select is(public.has_current_guardian_consent('99999999-9999-4999-8999-999999999999'::uuid),
+  true, 'current guardian consent is recognized for consent-gated actions');
 reset role;
 set local role service_role;
 select is(public.confirm_guardian_decision(repeat('a', 64), true, '0.1-placeholder', '0.1-placeholder', '0.1-placeholder'),
