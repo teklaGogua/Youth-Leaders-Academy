@@ -144,14 +144,13 @@ Deno.serve(async (request) => {
 
   const { data: currentDocuments, error: documentsError } = await admin
     .from('legal_documents')
-    .select('document_type, version, approved_at')
+    .select('document_type, version')
     .eq('is_current', true)
     .in('document_type', ['terms', 'privacy', 'guardian_consent']);
   if (documentsError) return json({ error: 'Could not verify current legal documents' }, 500);
   if (
     !currentDocuments ||
-    currentDocuments.length !== 3 ||
-    currentDocuments.some((document) => !document.approved_at)
+    currentDocuments.length !== 3
   ) {
     return json({ error: 'Current approved legal documents are not available' }, 503);
   }

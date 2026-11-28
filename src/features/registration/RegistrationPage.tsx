@@ -290,7 +290,7 @@ export function RegistrationPage() {
       ) {
         const { error: completeError } = await supabase.rpc('complete_participant_registration');
         if (completeError) throw completeError;
-        navigate('/profile', { replace: true });
+        navigate('/', { replace: true });
       } else {
         setMessage(
           'თქვენი შეთანხმებები შენახულია. რეგისტრაციის დასასრულებლად საჭიროა მშობლის/მეურვის თანხმობა ერთი ელფოსტის ბმულიდან.',
@@ -392,10 +392,10 @@ export function RegistrationPage() {
       setAccountMessage(
         requiresConfirmation
           ? 'ანგარიში შეიქმნა. რეგისტრაციის გასაგრძელებლად შეამოწმეთ ელფოსტა და დაადასტურეთ მისამართი. ' +
-              'დადასტურების შემდეგ ბმული მთავარ გვერდზე გადაგიყვანთ.'
-          : 'ანგარიში შეიქმნა. მთავარ გვერდზე გადამისამართება…',
+              'დადასტურების შემდეგ რეგისტრაციის გვერდზე გააგრძელებთ პირადი ინფორმაციის შევსებას.'
+          : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
-      if (!requiresConfirmation) navigate('/', { replace: true });
+      if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
       setAccountError(
         createError instanceof Error
@@ -521,7 +521,7 @@ export function RegistrationPage() {
   }
   if (!supabase) return <p role="alert">სისტემასთან კავშირი ამჟამად მიუწვდომელია.</p>;
   if (loading) return <p role="status">რეგისტრაციის მონაცემები იტვირთება…</p>;
-  if (registration?.completed_at) return <Navigate to="/dashboard" replace />;
+  if (registration?.completed_at) return <Navigate to="/" replace />;
 
   return (
     <main className={styles.page}>

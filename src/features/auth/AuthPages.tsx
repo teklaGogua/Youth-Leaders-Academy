@@ -438,7 +438,7 @@ export function AuthCallbackPage() {
         if (result.status === 'success') {
           // Remove one-time credentials from the address bar before navigating.
           window.history.replaceState(null, '', window.location.pathname);
-          navigate('/', { replace: true });
+          navigate('/registration', { replace: true });
         } else if (result.status === 'invalid_link') {
           setError('დადასტურების ბმული არასწორია ან ვადაგასულია. მოითხოვეთ ახალი ბმული.');
         } else {

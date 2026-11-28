@@ -3,7 +3,6 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select plan(57);
 
-update public.legal_documents set approved_at = now() where is_current;
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -30,6 +29,18 @@ insert into public.participant_registrations (user_id)
 values ('88888888-8888-4888-8888-888888888888');
 
 
+select ok(
+  (select count(*) >= 3 and bool_and(approved_at is null)
+   from public.legal_documents where is_current),
+  'current placeholder legal documents remain explicitly unapproved'
+);
+select is(
+  (select count(*)::integer from pg_proc p
+   join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind = 'f'
+     and lower(pg_get_functiondef(p.oid)) like '%approved_at is not null%'),
+  0, 'registration and consent functions do not require legal-document approval'
+);
 select has_table('public', 'participant_registrations', 'registration table exists');
 select has_table('public', 'guardian_verification_tokens', 'guardian token table exists');
 select ok(not has_table_privilege('authenticated', 'public.participant_registrations', 'INSERT'),
@@ -260,6 +271,15 @@ select lives_ok(
 select is((select completed_at is not null from public.participant_registrations
   where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'ordinary personal edit preserves completed registration');
+select lives_ok(
+  $test$select public.update_participant_profile('education', '{"school":"Updated School","grade":"11","teacherName":"Updated Teacher"}'::jsonb)$test$,
+  'educational profile edit saves directly after registration completion'
+);
+select is((select school = 'Updated School' and grade = '11' and teacher_name = 'Updated Teacher'
+    and completed_at is not null from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'educational profile edit preserves historical registration completion');
+
 select throws_ok(
   $test$select public.update_participant_profile('guardian', '{"guardianFullName":"Parent Test","guardianPhone":"+995555123456","guardianEmail":"invalid-email"}'::jsonb)$test$,
   '23514', null, 'guardian profile rejects malformed email addresses'

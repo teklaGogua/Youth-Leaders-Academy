@@ -24,6 +24,8 @@ test('registration page collects participant name and account details', async ({
   await expect(page.getByLabel('ელფოსტა')).toBeVisible();
   await expect(page.getByLabel('პაროლი', { exact: true })).toBeVisible();
   await expect(page.getByLabel('გაიმეორეთ პაროლი', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('ასაკი')).toHaveCount(0);
+  await expect(page.getByLabel('მოკლე ბიოგრაფია')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'პროფილის აღდგენა საჭიროა' })).toHaveCount(0);
 });
 
