@@ -163,10 +163,25 @@ export default function ProfilePage() {
         .select('*')
         .maybeSingle();
       if (!active) return;
-      if (loadError) setError('პროფილის ჩატვირთვა ვერ მოხერხდა');
-      else if (data) {
-        setRow(data);
-        setValues(fromRow(data));
+      if (loadError) {
+        setError('პროფილის ჩატვირთვა ვერ მოხერხდა');
+      } else if (data) {
+        let current = data;
+        if (!current.completed_at && current.step_4_completed_at) {
+          const { error: completionError } = await supabase.rpc(
+            'complete_participant_registration',
+          );
+          if (!completionError) {
+            const { data: refreshed, error: refreshError } = await supabase
+              .from('participant_registrations')
+              .select('*')
+              .maybeSingle();
+            if (!refreshError && refreshed) current = refreshed;
+          }
+        }
+        if (!active) return;
+        setRow(current);
+        setValues(fromRow(current));
       }
       setLoading(false);
     }
