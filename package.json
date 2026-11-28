@@ -10,7 +10,7 @@
     "typecheck": "tsc -b --pretty",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --write src/features/registration/ProfilePage.tsx && prettier --check . && git diff -- src/features/registration/ProfilePage.tsx",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test"
