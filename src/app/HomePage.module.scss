@@ -516,3 +516,49 @@
     min-height: 220px;
   }
 }
+
+.competitionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.competitionActions button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.competitionActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.competitionError,
+.competitionSuccess {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.competitionError {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.competitionSuccess {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+@media (max-width: 640px) {
+  .competitionActions {
+    flex-direction: column;
+  }
+
+  .competitionActions a,
+  .competitionActions button {
+    width: 100%;
+  }
+}

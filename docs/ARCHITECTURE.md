@@ -1,4 +1,4 @@
-# Architecture — database and authentication foundation
+# Architecture — application platform
 
 ## Runtime boundaries
 
@@ -17,7 +17,7 @@
 - `public.faq_entries` stores published and unpublished FAQ content.
 - `public.audit_logs` stores minimal administrative change metadata, never row contents, credentials or tokens.
 
-Participant registration is stored in participant_registrations; every participant must provide a parent/guardian regardless of age. Guardian email verification and explicit parental consent are separate server-recorded events. Legal documents are versioned; initial content is an unapproved placeholder and completion is blocked until approved versions are published. Competition statuses (`draft`, `published`, `archived`) and application statuses (`registered`, `pending`, `approved`, `rejected`) are schema states; confirm the business workflow with the organization before exposing it.
+Participant registration is stored in participant_registrations; every participant must provide a parent/guardian regardless of age. Guardian email verification and explicit parental consent are separate server-recorded events. Current legal documents are versioned placeholders until the organization replaces them; workflows compare exact current versions and intentionally do not require approved_at. Competition statuses are draft, published and archived. Application statuses are registered, pending, approved, rejected and cancelled. The participant flow creates a registered application immediately for a free published competition.
 
 ## Authorization matrix
 
@@ -28,12 +28,16 @@ Participant registration is stored in participant_registrations; every participa
 | Participant registrations | No access      | Read own; writes through validated RPCs | Read all; trusted provisioning only          |
 | Legal documents           | Read current   | Read current                            | Read current; trusted SQL publication        |
 | Guardian tokens           | No access      | No access                               | Service-role only                            |
-| Competitions              | Read published | Read published                          | Full management                              |
-| Applications              | No access      | Read own; no direct writes              | Full management                              |
+| Competitions              | Read published | Read published and competitions linked to own applications | Full management |
+| Applications              | No access      | Read own; writes only through registration/cancellation RPCs | Full management |
 | FAQ entries               | Read published | Read published                          | Full management                              |
 | Audit logs                | No access      | No access                               | Read only                                    |
 
-Application creation is intentionally unavailable to participant browser sessions in this phase; the `applications_admin_manage` policy is administrator-only. The next phase should add a narrowly scoped transactional RPC after the registration workflow is approved. Participants must never choose or change application status.
+Participant application writes remain unavailable through direct table operations. The applications_admin_manage policy is retained for administrators; participants use only register_for_competition(uuid) and cancel_competition_registration(uuid). Both are narrow SECURITY DEFINER transactions deriving the user from auth.uid(). Registration locks the participant registration row, validates completion and current guardian consent versions, locks the competition, checks published/free/open status, and then creates or reactivates the unique participant/competition application. Cancellation locks the same participant row, verifies application ownership and the open registration period, and permits only registered → cancelled; it deliberately does not require current guardian consent. Repeated requests are idempotent. Participants cannot choose arbitrary statuses.
+
+The cancelled enum value is added in a standalone migration before any migration references it, because PostgreSQL does not allow a newly added enum value to be used until the transaction that adds it has committed. Cancellation and re-registration timestamps are stored on the application row; explicit lifecycle events are also appended to audit_logs so repeated cycles remain auditable. The existing unique (participant_id, competition_id) constraint is retained.
+
+The homepage and participant profile share a single React provider for competition/application state. It refreshes after RPC mutations and when the page regains focus. Cancelled rows remain stored but are excluded from the active profile list. A narrow competition-read RLS policy exposes metadata for a competition only when the authenticated participant owns an application for it, allowing historical/closed application names to remain visible without exposing other unpublished competitions.
 
 ## Database security
 
@@ -50,6 +54,10 @@ Application creation is intentionally unavailable to participant browser session
 
 Do not expose an administrator signup route. Create the user through normal signup, verify their identity through a trusted channel, then promote the account from the Supabase SQL editor using the procedure in [SUPABASE_SETUP.md](./SUPABASE_SETUP.md).
 
-## Phase 4–5 owner-reported status\n\nHosted registration/login, administrator provisioning and role-based redirects reportedly work. All three migrations were manually applied through SQL Editor; supported CLI migration-history reconciliation is documented and pending due Windows security blocking CLI. Default SMTP returned HTTP 429 during registration testing; custom SMTP (Brevo proposed) remains deployment work. These are manual observations, not automated verification.\n\n## Verification boundary
+## Phase 6 verified baseline
+
+The owner reports that the separate account-creation flow, four participant-registration stages, guardian email confirmation/consent, profile editing and guardian re-verification were manually verified after PR #5 was merged. Preserve the current placeholder legal documents and do not add an approved_at prerequisite.
+
+## Verification boundary
 
 The repository contains versioned local migrations, synthetic seed data and pgTAP database-security regression tests. These files are not proof that a remote Supabase project has been configured or migrated. Verify them against a local Supabase stack before connecting production. Live email delivery, remote RLS behavior and administrator access remain unverified until the owner configures and tests a project.

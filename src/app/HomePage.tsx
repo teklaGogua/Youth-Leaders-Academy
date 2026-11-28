@@ -1,4 +1,18 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthProvider';
+import ApplicationCancellationDialog from '../features/competition/ApplicationCancellationDialog';
+import {
+  getCompetitionErrorMessage,
+  useCompetitionRegistration,
+} from '../features/competition/CompetitionRegistrationProvider';
+import {
+  chooseFeaturedCompetition,
+  findActiveApplication,
+  formatCompetitionDate,
+  getCompetitionActionLabel,
+  getCompetitionActionState,
+} from '../features/competition/competition.state';
 import AcademyLogo from '../components/branding/AcademyLogo';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './HomePage.module.scss';
@@ -60,6 +74,86 @@ const frequentlyAskedQuestions = [
 ];
 
 export default function HomePage() {
+  const navigate = useNavigate();
+  const { user, role } = useAuth();
+  const {
+    competitions,
+    applications,
+    registration,
+    legalVersions,
+    loading,
+    loadError,
+    registerForCompetition,
+    cancelApplication,
+  } = useCompetitionRegistration();
+  const competition = chooseFeaturedCompetition(competitions);
+  const application = findActiveApplication(applications, competition?.id);
+  const actionState = getCompetitionActionState({
+    authenticated: Boolean(user),
+    participant: role === 'participant',
+    registration,
+    legalVersions,
+    competition,
+    application,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const actionLabel = loading
+    ? 'იტვირთება…'
+    : getCompetitionActionLabel(actionState, application?.status);
+
+  async function handleCompetitionAction() {
+    setActionError('');
+    setNotice('');
+    if (actionState === 'signed_out' || actionState === 'not_participant') {
+      navigate('/login');
+      return;
+    }
+    if (actionState === 'incomplete') {
+      navigate('/registration');
+      return;
+    }
+    if (actionState === 'guardian_renewal') {
+      navigate('/profile');
+      return;
+    }
+    if (actionState === 'registered') {
+      setCancelError('');
+      setCancelDialogOpen(true);
+      return;
+    }
+    if (actionState !== 'eligible' || !competition) return;
+
+    setSubmitting(true);
+    try {
+      await registerForCompetition(competition.id);
+      setNotice('კონკურსზე რეგისტრაცია წარმატებით დასრულდა.');
+    } catch (error) {
+      setActionError(getCompetitionErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function confirmCancellation() {
+    if (!application) return;
+    setSubmitting(true);
+    setCancelError('');
+    try {
+      await cancelApplication(application.id);
+      setCancelDialogOpen(false);
+      setNotice('კონკურსზე რეგისტრაცია წარმატებით გაუქმდა.');
+    } catch (error) {
+      setCancelError(getCompetitionErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <>
       <section className={styles.hero}>
@@ -73,7 +167,7 @@ export default function HomePage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link className={styles.primaryButton} to="/apply">
+              <Link className={styles.primaryButton} to="#featured-title">
                 კონკურსზე რეგისტრაცია
               </Link>
               <Link className={styles.secondaryButton} to="/competition">
@@ -98,33 +192,65 @@ export default function HomePage() {
 
           <article className={styles.competitionCard}>
             <div className={styles.competitionDescription}>
-              <h3>კონკურსის დასახელება — დასაზუსტებელია</h3>
+              <h3>{competition?.title ?? 'ამჟამად გამოქვეყნებული კონკურსი არ არის'}</h3>
               <p>
-                კონკურსის აღწერა და მიზანი დაემატება კლიენტისგან ინფორმაციის მიღების შემდეგ. ეს
-                ტექსტი დროებითია.
+                {competition?.description ?? 'ახალი კონკურსის გამოქვეყნების შემდეგ ინფორმაცია აქ გამოჩნდება.'}
               </p>
-              <Link className={styles.primaryButton} to="/competition">
-                კონკურსის დეტალები
-              </Link>
+              <div className={styles.competitionActions}>
+                <Link className={styles.secondaryButton} to="/competition">
+                  კონკურსის დეტალები
+                </Link>
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  disabled={
+                    loading ||
+                    submitting ||
+                    actionState === 'closed' ||
+                    actionState === 'managed_status'
+                  }
+                  onClick={() => void handleCompetitionAction()}
+                >
+                  {submitting ? 'მუშავდება…' : actionLabel}
+                </button>
+              </div>
+              {(loadError || actionError) && (
+                <p className={styles.competitionError} role="alert">
+                  {actionError || loadError}
+                </p>
+              )}
+              {notice && <p className={styles.competitionSuccess} role="status">{notice}</p>}
             </div>
 
             <dl className={styles.competitionFacts}>
               <div>
                 <dt>რეგისტრაციის ბოლო ვადა</dt>
-                <dd>დასაზუსტებელია</dd>
+                <dd>{formatCompetitionDate(competition?.registration_end ?? null)}</dd>
               </div>
               <div>
-                <dt>მონაწილეები</dt>
-                <dd>მოსწავლეები (დასაზუსტებელია)</dd>
+                <dt>მონაწილეობის საფასური</dt>
+                <dd>{competition?.fee === 0 ? 'უფასო' : 'დასაზუსტებელია'}</dd>
               </div>
               <div>
-                <dt>ჩატარების ფორმატი</dt>
-                <dd>დასაზუსტებელია</dd>
+                <dt>კონკურსის თარიღი</dt>
+                <dd>{formatCompetitionDate(competition?.event_date ?? null)}</dd>
               </div>
             </dl>
           </article>
         </div>
       </section>
+      {cancelDialogOpen && competition && (
+        <ApplicationCancellationDialog
+          competitionName={competition.title}
+          showReRegistrationNotice={Boolean(competition.registration_end)}
+          isSubmitting={submitting}
+          error={cancelError}
+          onClose={() => {
+            if (!submitting) setCancelDialogOpen(false);
+          }}
+          onConfirm={confirmCancellation}
+        />
+      )}
 
       <section className={styles.importantInformation} aria-labelledby="information-title">
         <div className={styles.sectionInner}>

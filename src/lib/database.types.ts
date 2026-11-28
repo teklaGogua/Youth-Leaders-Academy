@@ -2,7 +2,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type AppRole = 'participant' | 'administrator';
 export type CompetitionStatus = 'draft' | 'published' | 'archived';
-export type ApplicationStatus = 'registered' | 'pending' | 'approved' | 'rejected';
+export type ApplicationStatus = 'registered' | 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 type TimestampFields = {
   created_at: string;
@@ -143,6 +143,8 @@ export type Database = {
           participant_id: string;
           competition_id: string;
           status: ApplicationStatus;
+          cancelled_at: string | null;
+          last_registered_at: string | null;
         };
         Insert: {
           id?: string;
@@ -204,6 +206,14 @@ export type Database = {
           p_guardian_consent_version: string | null;
         };
         Returns: string;
+      };
+      register_for_competition: {
+        Args: { p_competition_id: string };
+        Returns: Json;
+      };
+      cancel_competition_registration: {
+        Args: { p_application_id: string };
+        Returns: Json;
       };
     };
     Enums: {

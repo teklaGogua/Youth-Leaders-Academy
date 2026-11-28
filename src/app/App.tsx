@@ -11,6 +11,7 @@ import {
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
+import { CompetitionRegistrationProvider } from '../features/competition/CompetitionRegistrationProvider';
 import DashboardPage from '../features/registration/DashboardPage';
 import ProfilePage from '../features/registration/ProfilePage';
 import {
@@ -22,7 +23,8 @@ import NotFoundPage from './NotFoundPage';
 
 export default function App() {
   return (
-    <Routes>
+    <CompetitionRegistrationProvider>
+      <Routes>
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/competition" element={<CompetitionPage />} />
@@ -64,6 +66,7 @@ export default function App() {
         }
       />
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+      </Routes>
+    </CompetitionRegistrationProvider>
   );
 }

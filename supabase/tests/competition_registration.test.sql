@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(34);
+select plan(36);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at
@@ -76,9 +76,16 @@ select ok(exists(select 1 from pg_policies where schemaname='public' and tablena
 select ok(not exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
  and roles @> array['authenticated']::name[] and cmd in ('INSERT','UPDATE','ALL')
  and policyname <> 'applications_admin_manage'),'no participant application write policy');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='competitions'
+ and policyname='competitions_read_own_applications'),
+ 'participants can read competition metadata for their own applications');
+
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select is((select count(*)::integer from public.competitions
+ where id='c1000000-0000-4000-8000-000000000004'),1,
+ 'participant can read competition metadata for an existing application after registration closes');
 select is(public.register_for_competition('c1000000-0000-4000-8000-000000000001'::uuid)->>'status',
  'registered','eligible participant registers');
 select is((select count(*)::integer from public.applications where participant_id='b1000000-0000-4000-8000-000000000001'

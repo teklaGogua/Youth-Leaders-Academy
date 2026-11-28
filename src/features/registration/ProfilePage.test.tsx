@@ -34,6 +34,17 @@ vi.mock('../../lib/supabase', () => ({
 
 vi.mock('../../components/ui/LineIcon', () => ({ default: () => null }));
 
+vi.mock('../competition/CompetitionRegistrationProvider', () => ({
+  useCompetitionRegistration: () => ({
+    applications: [],
+    competitions: [],
+    loading: false,
+    loadError: '',
+    cancelApplication: vi.fn(),
+  }),
+}));
+
+
 describe('profile RPC response validation', () => {
   it('rejects null and malformed RPC response shapes', () => {
     expect(parseProfileRpcResponse(null).success).toBe(false);

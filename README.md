@@ -21,6 +21,7 @@ Only the public Supabase URL and publishable/anon key belong in Vite variables. 
 - Setup, hosted SQL checks, migration reconciliation and production email: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)
 - SQL migrations: `supabase/migrations/`
 - Participant onboarding, guardian verification and consent deployment: docs/PARTICIPANT_REGISTRATION.md
+- Competition registration, Phase 7 migrations and hosted manual test instructions: docs/COMPETITION_REGISTRATION.md
 - Synthetic local/demo seed data: `supabase/seed.sql`
 - Local RLS regression tests: `supabase/tests/`
 
@@ -39,4 +40,4 @@ Public information pages work without Supabase credentials. Login and registrati
 
 ## Scope
 
-The current implementation includes public information pages, authentication, a four-step participant registration workflow, guardian email verification, versioned legal-document acceptance, explicit guardian consent, a participant dashboard and role-based route protection. Competition application submission, administrator management screens, chatbot logic and payments remain future work. Application submission is intentionally blocked at the database policy level until a narrow transactional RPC is implemented.
+The current implementation includes public information pages, authentication, the four-stage participant registration workflow, guardian email verification and consent, profile editing, a participant dashboard, role-based route protection and Phase 7 free competition application registration/cancellation. Administrator management screens, chatbot logic and payments remain future work.
