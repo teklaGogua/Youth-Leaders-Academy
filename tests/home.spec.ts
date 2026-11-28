@@ -76,7 +76,7 @@ test('FAQ route renders expandable questions', async ({ page }) => {
 test('competition page displays its live description and registration card', async ({ page }) => {
   await page.goto('/competition');
 
-  const competitionDescription = page.locator('.competitionHeroCopy p').first();
+  const competitionDescription = page.locator('section').first().locator('p').first();
   await expect(competitionDescription).toBeVisible();
   await expect(competitionDescription).not.toHaveText('კონკურსის ინფორმაცია ამ ეტაპზე მიუწვდომელია.');
   await expect(page.locator('#registration')).toBeVisible();
