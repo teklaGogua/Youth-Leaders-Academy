@@ -89,8 +89,7 @@ const fields: Record<Section, Field[]> = {
   ],
 };
 const responseSchema = z.object({
-  registration: z
-    .object({
+  registration: z.looseObject({
       user_id: z.string(),
       completed_at: z.string().nullable(),
       first_name: z.string().nullable(),
@@ -103,8 +102,7 @@ const responseSchema = z.object({
       guardian_full_name: z.string().nullable(),
       guardian_phone: z.string().nullable(),
       guardian_email: z.string().nullable(),
-    })
-    .passthrough(),
+    }),
   guardianChanged: z.boolean(),
 });
 export function parseProfileRpcResponse(value: unknown) {
@@ -236,20 +234,19 @@ export default function ProfilePage() {
       setValues(fromRow(updated));
       setEditing(null);
       if (section === 'guardian' && parsed.data.guardianChanged) {
-        const { data: sendResult, error: sendError } =
-          await supabase.functions.invoke('guardian-verification', {
-            body: {
-              action: 'send',
-              participantId: user?.id,
-              registrationId: user?.id,
-            },
-          });
+        const sendResult = await supabase.functions.invoke('guardian-verification', {
+          body: {
+            action: 'send',
+            participantId: user?.id,
+            registrationId: user?.id,
+          },
+        });
         const emailSent =
-          !sendError &&
-          typeof sendResult === 'object' &&
-          sendResult !== null &&
-          'sent' in sendResult &&
-          sendResult.sent === true;
+          !sendResult.error &&
+          typeof sendResult.data === 'object' &&
+          sendResult.data !== null &&
+          'sent' in sendResult.data &&
+          sendResult.data.sent === true;
         setNotice(
           emailSent
             ? 'მეურვის ხელახალი დადასტურების ბმული გაიგზავნა.'
