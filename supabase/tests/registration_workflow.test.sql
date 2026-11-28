@@ -113,8 +113,12 @@ select is(
   true, 'guardian email verification and explicit consent are recorded atomically'
 );
 reset role;
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
 select is(public.has_current_guardian_consent('99999999-9999-4999-8999-999999999999'::uuid),
   true, 'current guardian consent is recognized for consent-gated actions');
+reset role;
 reset role;
 set local role service_role;
 select is(public.confirm_guardian_decision(repeat('a', 64), true, '0.1-placeholder', '0.1-placeholder', '0.1-placeholder'),
