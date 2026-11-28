@@ -20,7 +20,7 @@ type GuardianProgress = Pick<
   | 'guardian_phone'
 >;
 export function isGuardianReverificationPending(row: GuardianProgress | null) {
-  if (!row || row.completed_at) return false;
+  if (!row) return false;
   if (
     !row.guardian_full_name?.trim() ||
     row.guardian_full_name.trim().length < 3 ||
@@ -157,6 +157,9 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<Section | null>(null);
   const [saving, setSaving] = useState(false);
+  const [guardianSending, setGuardianSending] = useState(false);
+  const [guardianCooldownUntil, setGuardianCooldownUntil] = useState(0);
+  const [guardianCooldownRemaining, setGuardianCooldownRemaining] = useState(0);
   const [passwordEditing, setPasswordEditing] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
@@ -176,22 +179,8 @@ export default function ProfilePage() {
       if (loadError) {
         setError('პროფილის ჩატვირთვა ვერ მოხერხდა');
       } else if (data) {
-        let current = data;
-        if (!current.completed_at && current.step_4_completed_at) {
-          const { error: completionError } = await supabase.rpc(
-            'complete_participant_registration',
-          );
-          if (!completionError) {
-            const { data: refreshed, error: refreshError } = await supabase
-              .from('participant_registrations')
-              .select('*')
-              .maybeSingle();
-            if (!refreshError && refreshed) current = refreshed;
-          }
-        }
-        if (!active) return;
-        setRow(current);
-        setValues(fromRow(current));
+        setRow(data);
+        setValues(fromRow(data));
       }
       setLoading(false);
     }
@@ -233,32 +222,58 @@ export default function ProfilePage() {
       setRow(updated);
       setValues(fromRow(updated));
       setEditing(null);
-      if (section === 'guardian' && parsed.data.guardianChanged) {
-        const sendResult = await supabase.functions.invoke('guardian-verification', {
-          body: {
-            action: 'send',
-            participantId: user?.id,
-            registrationId: user?.id,
-          },
-        });
-        const emailSent =
-          !sendResult.error &&
-          typeof sendResult.data === 'object' &&
-          sendResult.data !== null &&
-          'sent' in sendResult.data &&
-          sendResult.data.sent === true;
-        setNotice(
-          emailSent
-            ? 'მეურვის ხელახალი დადასტურების ბმული გაიგზავნა.'
-            : 'მონაცემები შენახულია; მეურვის ბმულის გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.',
-        );
-      } else setNotice('ცვლილებები წარმატებით შენახულია.');
+      setNotice(
+        section === 'guardian' && parsed.data.guardianChanged
+          ? 'მეურვის მონაცემები შენახულია. ხელახალი დადასტურების წერილის გასაგზავნად გამოიყენეთ ღილაკი ამ ბარათში.'
+          : 'ცვლილებები წარმატებით შენახულია.',
+      );
     } catch {
       setError('შენახვა ვერ მოხერხდა. სცადეთ ხელახლა.');
     } finally {
       setSaving(false);
     }
   }
+  async function sendGuardianVerification() {
+    if (!supabase || !user || guardianSending || guardianCooldownRemaining > 0) return;
+    setError('');
+    setNotice('');
+    setGuardianSending(true);
+    try {
+      const { data, error: sendError } = await supabase.functions.invoke(
+        'guardian-verification',
+        { body: { action: 'send', participantId: user.id, registrationId: user.id } },
+      );
+      if (sendError) {
+        const message = sendError.message ?? '';
+        if (message.includes('429') || message.toLowerCase().includes('too many')) {
+          setGuardianCooldownUntil(Date.now() + 15 * 60 * 1000);
+          throw new Error('შეტყობინებების ლიმიტი ამოიწურა. ხელახლა გაგზავნა 15 წუთში იქნება შესაძლებელი.');
+        }
+        throw new Error('მეურვის ელფოსტის გაგზავნა ვერ მოხერხდა. შეამოწმეთ მისამართი და სცადეთ მოგვიანებით.');
+      }
+      if (!data || data.sent !== true) {
+        if (data?.alreadyCompleted) {
+          setNotice('მეურვის ელფოსტა და თანხმობა უკვე დადასტურებულია.');
+          return;
+        }
+        throw new Error(data?.error ?? 'წერილის გაგზავნა ვერ დადასტურდა. სცადეთ მოგვიანებით.');
+      }
+      setGuardianCooldownUntil(Date.now() + 60 * 1000);
+      setNotice('მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.');
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : 'წერილის გაგზავნა ვერ მოხერხდა.');
+    } finally {
+      setGuardianSending(false);
+    }
+  }
+  useEffect(() => {
+    const updateCooldown = () => {
+      setGuardianCooldownRemaining(Math.max(0, Math.ceil((guardianCooldownUntil - Date.now()) / 1000)));
+    };
+    updateCooldown();
+    const interval = window.setInterval(updateCooldown, 1000);
+    return () => window.clearInterval(interval);
+  }, [guardianCooldownUntil]);
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice('');
@@ -413,16 +428,20 @@ export default function ProfilePage() {
                   {section === 'guardian' && guardianReverificationPending && (
                     <div className={styles.guardianWarning} role="alert">
                       <p>
-                        მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და
-                        თანხმობა.
+                        მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ელფოსტის ხელახალი დადასტურება და თანხმობა.
                       </p>
-                      <Link
+                      <button
+                        type="button"
                         className={styles.primary}
-                        to="/registration"
-                        state={{ resumeGuardianVerification: true }}
+                        onClick={() => void sendGuardianVerification()}
+                        disabled={guardianSending || guardianCooldownRemaining > 0}
                       >
-                        ხელახალი დადასტურება
-                      </Link>
+                        {guardianSending
+                          ? 'იგზავნება…'
+                          : guardianCooldownRemaining > 0
+                            ? `ხელახლა გაგზავნა ${guardianCooldownRemaining} წმ-ში`
+                            : 'ხელახალი დადასტურება'}
+                      </button>
                     </div>
                   )}
                   {section === 'guardian' && (
