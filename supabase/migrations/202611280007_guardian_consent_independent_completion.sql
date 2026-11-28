@@ -116,7 +116,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_token public.guardian_verification_tokens%rowtype;
   v_terms_version text;
@@ -167,35 +167,7 @@ begin
     and length(btrim(coalesce(guardian_full_name, ''))) >= 3
     and length(btrim(coalesce(guardian_phone, ''))) >= 6
     and lower(btrim(coalesce(guardian_email, ''))) ~
-      '^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}
-
--- Existing completed participants with an invalid or missing guardian decision remain
--- historically complete but are marked as needing renewed consent.
-update public.participant_registrations r
-set guardian_consent_pending_at = coalesce(r.guardian_consent_pending_at, now())
-where r.completed_at is not null
-  and (
-    r.guardian_verified_at is null
-    or r.guardian_verified_email is distinct from r.guardian_email
-    or r.parental_consent_at is null
-    or r.parental_consent_rejected_at is not null
-    or not exists (
-      select 1 from public.legal_documents d
-      where d.document_type = 'terms' and d.is_current and d.approved_at is not null
-        and d.version = r.parental_consent_terms_version
-    )
-    or not exists (
-      select 1 from public.legal_documents d
-      where d.document_type = 'privacy' and d.is_current and d.approved_at is not null
-        and d.version = r.parental_consent_privacy_version
-    )
-    or not exists (
-      select 1 from public.legal_documents d
-      where d.document_type = 'guardian_consent' and d.is_current and d.approved_at is not null
-        and d.version = r.parental_consent_version
-    )
-  );
-;
+      '^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$';
   if not found then return 'invalid'; end if;
 
   update public.guardian_verification_tokens set used_at = now()
@@ -207,7 +179,7 @@ where r.completed_at is not null
     else 'guardian_consent_rejected' end, 'participant_registrations', v_token.user_id, now());
   return 'success';
 end;
-$;
+$$;
 
 revoke all on function public.confirm_guardian_decision(text, boolean, text, text, text)
   from public, anon, authenticated;
