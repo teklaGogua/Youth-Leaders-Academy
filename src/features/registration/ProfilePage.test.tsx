@@ -193,7 +193,9 @@ describe('rendered participant profile', () => {
       },
     });
     expect(container.querySelector('a[href="/registration"]')).toBeNull();
-    expect(container.textContent).toContain('მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.');
+    expect(container.textContent).toContain(
+      'მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.',
+    );
   });
 
   it('shows the dedicated re-verification action and hides generic continuation for the hosted DB state', async () => {
