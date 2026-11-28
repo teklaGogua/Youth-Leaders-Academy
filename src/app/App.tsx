@@ -30,7 +30,7 @@ export default function App() {
           <Route path="/competition" element={<CompetitionPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faq" element={<FAQPage />} />
-          <Route path="/apply" element={<TemporaryPage title="განაცხადის შევსება" />} />
+          <Route path="/apply" element={<Navigate to="/competition#registration" replace />} />
         </Route>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
