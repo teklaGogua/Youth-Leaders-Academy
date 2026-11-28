@@ -11,7 +11,7 @@ import {
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
-import DashboardPage from '../features/registration/DashboardPage';
+import DashboardPage from '../features/registration/DashboardPage';\nimport ProfilePage from '../features/registration/ProfilePage';
 import {
   GuardianVerificationPage,
   RegistrationPage,
@@ -42,7 +42,7 @@ export default function App() {
         path="/profile"
         element={
           <ProtectedRoute allowIncompleteRegistration>
-            <DashboardPage />
+            <ProfilePage />
           </ProtectedRoute>
         }
       />

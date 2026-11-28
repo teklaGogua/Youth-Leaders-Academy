@@ -191,7 +191,7 @@ export type Database = {
         Args: { p_step: number; p_payload: Json };
         Returns: Json;
       };
-      complete_participant_registration: { Args: Record<PropertyKey, never>; Returns: boolean };
+      complete_participant_registration: { Args: Record<PropertyKey, never>; Returns: boolean };\n      update_participant_profile: { Args: { p_section: string; p_payload: Json }; Returns: Json };
       validate_guardian_decision_token: { Args: { p_token_hash: string }; Returns: boolean };
       confirm_guardian_decision: {
         Args: {
