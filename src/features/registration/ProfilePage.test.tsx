@@ -39,18 +39,22 @@ describe('guardian re-verification profile navigation', () => {
     expect(isGuardianReverificationPending(registration)).toBe(true);
   });
   it('does not show guardian re-verification after renewed consent and completion', () => {
-    expect(isGuardianReverificationPending({
-      ...registration,
-      completed_at: '2026-11-28T11:00:00Z',
-      guardian_verified_at: '2026-11-28T10:30:00Z',
-      guardian_verified_email: 'parent@example.com',
-      parental_consent_at: '2026-11-28T10:45:00Z',
-    })).toBe(false);
+    expect(
+      isGuardianReverificationPending({
+        ...registration,
+        completed_at: '2026-11-28T11:00:00Z',
+        guardian_verified_at: '2026-11-28T10:30:00Z',
+        guardian_verified_email: 'parent@example.com',
+        parental_consent_at: '2026-11-28T10:45:00Z',
+      }),
+    ).toBe(false);
   });
   it('keeps genuinely incomplete registrations on the generic continuation path', () => {
-    expect(isGuardianReverificationPending({
-      ...registration,
-      step_3_completed_at: null,
-    })).toBe(false);
+    expect(
+      isGuardianReverificationPending({
+        ...registration,
+        step_3_completed_at: null,
+      }),
+    ).toBe(false);
   });
 });

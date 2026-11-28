@@ -9,10 +9,22 @@ import LineIcon from '../../components/ui/LineIcon';
 import styles from './ProfilePage.module.scss';
 
 type Section = 'personal' | 'education' | 'guardian';
-type GuardianProgress = Pick<ParticipantRegistration, 'completed_at' | 'step_3_completed_at' | 'guardian_verified_at' | 'guardian_verified_email' | 'guardian_email' | 'parental_consent_at'>;
+type GuardianProgress = Pick<
+  ParticipantRegistration,
+  | 'completed_at'
+  | 'step_3_completed_at'
+  | 'guardian_verified_at'
+  | 'guardian_verified_email'
+  | 'guardian_email'
+  | 'parental_consent_at'
+>;
 export function isGuardianReverificationPending(row: GuardianProgress | null) {
   if (!row || row.completed_at || !row.step_3_completed_at) return false;
-  return !(row.guardian_verified_at && row.guardian_verified_email === row.guardian_email && row.parental_consent_at);
+  return !(
+    row.guardian_verified_at &&
+    row.guardian_verified_email === row.guardian_email &&
+    row.parental_consent_at
+  );
 }
 type Values = {
   firstName: string;
@@ -365,8 +377,17 @@ export default function ProfilePage() {
                   })}
                   {section === 'guardian' && guardianReverificationPending && (
                     <div className={styles.guardianWarning} role="alert">
-                      <p>მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.</p>
-                      <Link className={styles.primary} to="/registration" state={{ resumeGuardianVerification: true }}>ხელახალი დადასტურება</Link>
+                      <p>
+                        მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და
+                        თანხმობა.
+                      </p>
+                      <Link
+                        className={styles.primary}
+                        to="/registration"
+                        state={{ resumeGuardianVerification: true }}
+                      >
+                        ხელახალი დადასტურება
+                      </Link>
                     </div>
                   )}
                   {section === 'guardian' && (

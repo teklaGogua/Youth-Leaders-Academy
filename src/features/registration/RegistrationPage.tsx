@@ -99,7 +99,8 @@ function mapRegistration(row: ParticipantRegistration): RegistrationFormValues {
 }
 
 export function RegistrationPage() {
-  const navigate = useNavigate();\n  const location = useLocation();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { user, role, loading: authLoading, profileError, configured, signUp, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountFirstName, setAccountFirstName] = useState('');
@@ -154,7 +155,11 @@ export function RegistrationPage() {
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
-          setStep(location.state?.resumeGuardianVerification ? 3 : getNextRegistrationStep(registrationResult.data));
+          setStep(
+            location.state?.resumeGuardianVerification
+              ? 3
+              : getNextRegistrationStep(registrationResult.data),
+          );
         } else {
           const fullName = String(user.user_metadata.full_name ?? '')
             .trim()
