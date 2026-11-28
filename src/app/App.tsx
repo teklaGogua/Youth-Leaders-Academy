@@ -1,7 +1,7 @@
 import '../styles/global.scss';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../components/layout/PublicLayout';
-import { AboutPage, CompetitionPage, FAQPage, TemporaryPage } from '../pages/PublicPages';
+import { AboutPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
   AdminPage,
@@ -11,6 +11,7 @@ import {
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
+import { CompetitionRegistrationProvider } from '../features/competition/CompetitionRegistrationProvider';
 import DashboardPage from '../features/registration/DashboardPage';
 import ProfilePage from '../features/registration/ProfilePage';
 import {
@@ -22,48 +23,50 @@ import NotFoundPage from './NotFoundPage';
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/competition" element={<CompetitionPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/faq" element={<FAQPage />} />
-        <Route path="/apply" element={<TemporaryPage title="განაცხადის შევსება" />} />
-      </Route>
-      <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<Navigate to="/registration" replace />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      </Route>
-      <Route path="/guardian-verification" element={<GuardianVerificationPage />} />
-      <Route path="/registration" element={<RegistrationPage />} />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute allowIncompleteRegistration>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute requiredRole="administrator">
-            <AdminPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <CompetitionRegistrationProvider>
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/competition" element={<CompetitionPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/faq" element={<FAQPage />} />
+          <Route path="/apply" element={<Navigate to="/competition#registration" replace />} />
+        </Route>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<Navigate to="/registration" replace />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        </Route>
+        <Route path="/guardian-verification" element={<GuardianVerificationPage />} />
+        <Route path="/registration" element={<RegistrationPage />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute allowIncompleteRegistration>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requiredRole="administrator">
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </CompetitionRegistrationProvider>
   );
 }

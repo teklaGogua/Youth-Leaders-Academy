@@ -7,6 +7,14 @@ import type { ParticipantRegistration } from '../../lib/database.types';
 import { personalInformationSchema, educationSchema, guardianSchema } from './registration.schemas';
 import LineIcon from '../../components/ui/LineIcon';
 import styles from './ProfilePage.module.scss';
+import ApplicationCancellationDialog from '../competition/ApplicationCancellationDialog';
+import { useCompetitionRegistration } from '../competition/CompetitionRegistrationProvider';
+import {
+  getApplicationStatusLabel,
+  getApplicationStatusTone,
+  isCompetitionRegistrationOpen,
+} from '../competition/competition.state';
+import type { CompetitionApplication } from '../competition/competition.types';
 
 type Section = 'personal' | 'education' | 'guardian';
 type GuardianProgress = Pick<
@@ -150,6 +158,19 @@ function makePayload(section: Section, values: Values): ProfilePayload | null {
 export default function ProfilePage() {
   const { user, signOut, updatePassword } = useAuth();
   const navigate = useNavigate();
+  const {
+    applications,
+    competitions,
+    loading: applicationsLoading,
+    loadError: applicationsLoadError,
+    cancelApplication,
+  } = useCompetitionRegistration();
+  const [selectedApplication, setSelectedApplication] = useState<CompetitionApplication | null>(
+    null,
+  );
+  const [applicationSubmitting, setApplicationSubmitting] = useState(false);
+  const [applicationError, setApplicationError] = useState('');
+  const [applicationNotice, setApplicationNotice] = useState('');
   const [row, setRow] = useState<ParticipantRegistration | null>(null);
   const [values, setValues] = useState<Values>(empty);
   const [loading, setLoading] = useState(true);
@@ -317,6 +338,24 @@ export default function ProfilePage() {
       setError('სისტემიდან გასვლა ვერ მოხერხდა.');
     }
   }
+  async function confirmApplicationCancellation() {
+    if (!selectedApplication) return;
+    setApplicationSubmitting(true);
+    setApplicationError('');
+    try {
+      await cancelApplication(selectedApplication.id);
+      setSelectedApplication(null);
+      setApplicationNotice('კონკურსზე რეგისტრაცია წარმატებით გაუქმდა.');
+    } catch (cancelError) {
+      setApplicationError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'განაცხადის გაუქმება ვერ მოხერხდა. სცადეთ ხელახლა.',
+      );
+    } finally {
+      setApplicationSubmitting(false);
+    }
+  }
   if (loading)
     return (
       <main className={styles.page}>
@@ -477,10 +516,81 @@ export default function ProfilePage() {
         {row && (
           <section className={styles.card}>
             <h2>კონკურსის განაცხადები</h2>
-            <div className={styles.empty}>
-              <LineIcon name="clipboard-list" size={28} />
-              <strong>განაცხადები ჯერ არ არის.</strong>
-            </div>
+            {applicationNotice && (
+              <p className={styles.notice} role="status">
+                {applicationNotice}
+              </p>
+            )}
+            {applicationsLoadError && (
+              <p className={styles.error} role="alert">
+                {applicationsLoadError}
+              </p>
+            )}
+            {applicationsLoadError ? null : applicationsLoading ? (
+              <p role="status">განაცხადები იტვირთება…</p>
+            ) : applications.filter((application) => application.status !== 'cancelled').length ? (
+              <div className={styles.applicationList}>
+                {applications
+                  .filter((application) => application.status !== 'cancelled')
+                  .map((application) => {
+                    const competition = competitions.find(
+                      (item) => item.id === application.competition_id,
+                    );
+                    const tone = getApplicationStatusTone(application.status);
+                    const statusClasses: Record<typeof tone, string> = {
+                      success: styles.applicationStatusSuccess,
+                      info: styles.applicationStatusInfo,
+                      danger: styles.applicationStatusDanger,
+                      neutral: styles.applicationStatusNeutral,
+                    };
+                    const statusClass = statusClasses[tone];
+                    const canCancel =
+                      application.status === 'registered' &&
+                      Boolean(competition && isCompetitionRegistrationOpen(competition));
+
+                    return (
+                      <article className={styles.applicationItem} key={application.id}>
+                        <div className={styles.applicationHeading}>
+                          <h3>{competition?.title ?? 'კონკურსის დასახელება მიუწვდომელია'}</h3>
+                          <span className={statusClass}>
+                            {getApplicationStatusLabel(application.status)}
+                          </span>
+                        </div>
+                        <dl className={styles.applicationDetails}>
+                          <div>
+                            <dt>რეგისტრაციის თარიღი</dt>
+                            <dd>
+                              {new Date(
+                                application.last_registered_at ?? application.created_at,
+                              ).toLocaleDateString('ka-GE')}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>მონაწილეობა</dt>
+                            <dd>{competition?.fee === 0 ? 'უფასო' : 'საფასური დასაზუსტებელია'}</dd>
+                          </div>
+                        </dl>
+                        <button
+                          type="button"
+                          className={styles.applicationCancel}
+                          disabled={!canCancel || applicationSubmitting}
+                          onClick={() => {
+                            setApplicationError('');
+                            setSelectedApplication(application);
+                          }}
+                        >
+                          გაუქმება
+                        </button>
+                      </article>
+                    );
+                  })}
+              </div>
+            ) : (
+              <div className={styles.empty}>
+                <LineIcon name="clipboard-list" size={28} />
+                <strong>განაცხადები ჯერ არ არის.</strong>
+              </div>
+            )}
           </section>
         )}
         <section className={styles.card}>
@@ -536,6 +646,24 @@ export default function ProfilePage() {
           გასვლა
         </button>
       </div>
+      {selectedApplication && (
+        <ApplicationCancellationDialog
+          competitionName={
+            competitions.find((item) => item.id === selectedApplication.competition_id)?.title ??
+            'კონკურსი'
+          }
+          showReRegistrationNotice={Boolean(
+            competitions.find((item) => item.id === selectedApplication.competition_id)
+              ?.registration_end,
+          )}
+          isSubmitting={applicationSubmitting}
+          error={applicationError}
+          onClose={() => {
+            if (!applicationSubmitting) setSelectedApplication(null);
+          }}
+          onConfirm={confirmApplicationCancellation}
+        />
+      )}
     </main>
   );
 }

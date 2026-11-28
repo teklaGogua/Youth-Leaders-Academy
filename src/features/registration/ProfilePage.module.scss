@@ -251,3 +251,122 @@
     width: 100%;
   }
 }
+
+.applicationList {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.applicationItem {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+}
+
+.applicationHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.applicationHeading h3 {
+  margin: 0;
+  color: var(--color-navy-800);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.applicationStatusSuccess,
+.applicationStatusInfo,
+.applicationStatusDanger,
+.applicationStatusNeutral {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.applicationStatusSuccess {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.applicationStatusInfo {
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.applicationStatusDanger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.applicationStatusNeutral {
+  background: var(--color-neutral-100);
+  color: var(--color-text-secondary);
+}
+
+.applicationDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.applicationDetails dt {
+  margin-bottom: 4px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.applicationDetails dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.applicationCancel {
+  justify-self: end;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--color-danger-text);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-danger-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applicationCancel:disabled {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.applicationCancel:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .applicationHeading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .applicationDetails {
+    grid-template-columns: 1fr;
+  }
+
+  .applicationCancel {
+    width: 100%;
+  }
+}

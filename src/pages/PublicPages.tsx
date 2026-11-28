@@ -1,76 +1,21 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthProvider';
+import ApplicationCancellationDialog from '../features/competition/ApplicationCancellationDialog';
+import {
+  getCompetitionErrorMessage,
+  useCompetitionRegistration,
+} from '../features/competition/CompetitionRegistrationProvider';
+import {
+  chooseFeaturedCompetition,
+  findActiveApplication,
+  formatCompetitionDate,
+  getCompetitionActionLabel,
+  getCompetitionActionState,
+  getApplicationStatusLabel,
+} from '../features/competition/competition.state';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './PublicPages.module.scss';
-
-const competitionFacts = [
-  { icon: 'calendar', label: 'რეგისტრაციის ბოლო ვადა', value: 'დასაზუსტებელია' },
-  { icon: 'users', label: 'მონაწილეები', value: 'დასაზუსტებელია' },
-  { icon: 'map-pin', label: 'ჩატარების ფორმატი', value: 'დასაზუსტებელია' },
-  { icon: 'clock', label: 'ხანგრძლივობა', value: 'დასაზუსტებელია' },
-] as const;
-
-const participationRequirements = [
-  'კლასისა და ასაკის მოთხოვნები — დასაზუსტებელია',
-  'ასაკობრივი შეზღუდვა — დასაზუსტებელია',
-  'მშობლის ან მეურვის თანხმობის წესი — დასაზუსტებელია',
-  'ადგილზე მონაწილეობის პირობები — დასაზუსტებელია',
-];
-
-const competitionStages = [
-  {
-    icon: 'calendar',
-    title: 'რეგისტრაცია',
-    description: 'ონლაინ განაცხადის შევსება და გაგზავნა.',
-  },
-  {
-    icon: 'eye',
-    title: 'განაცხადების განხილვა',
-    description: 'განაცხადების განხილვის პროცედურა დასაზუსტებელია.',
-  },
-  {
-    icon: 'users',
-    title: 'შერჩევის ეტაპი',
-    description: 'შერჩევის კრიტერიუმები და ფორმატი დასაზუსტებელია.',
-  },
-  {
-    icon: 'award',
-    title: 'შედეგების გამოცხადება',
-    description: 'შედეგების გამოქვეყნების თარიღი დასაზუსტებელია.',
-  },
-] as const;
-
-const requiredInformation = [
-  {
-    icon: 'user',
-    title: 'პირადი მონაცემები',
-    description: 'სახელი, გვარი, ასაკი და მოკლე ბიოგრაფია.',
-  },
-  {
-    icon: 'graduation-cap',
-    title: 'სასწავლო ინფორმაცია',
-    description: 'სკოლა, კლასი და მასწავლებლის სახელი.',
-  },
-  {
-    icon: 'phone',
-    title: 'მშობლის კონტაქტი',
-    description: 'ტელეფონი, ელფოსტა და თანხმობა.',
-  },
-] as const;
-
-const competitionQuestions = [
-  {
-    question: 'ვის შეუძლია კონკურსში მონაწილეობა?',
-    answer: 'მონაწილეობის ოფიციალური კრიტერიუმები ჯერ არ არის დადასტურებული.',
-  },
-  {
-    question: 'როგორ გავიგო განაცხადის შედეგი?',
-    answer: 'შედეგების მიღების არხი და თარიღი დაზუსტდება.',
-  },
-  {
-    question: 'როდის გაიხსნება რეგისტრაცია?',
-    answer: 'რეგისტრაციის დაწყების თარიღი დასაზუსტებელია.',
-  },
-];
 
 const academyQuestions = [
   {
@@ -107,62 +52,144 @@ function QuestionList({ items }: { items: { question: string; answer: string }[]
 }
 
 export function CompetitionPage() {
+  const { user, role } = useAuth();
+  const {
+    competitions,
+    applications,
+    registration,
+    legalVersions,
+    loading,
+    loadError,
+    registerForCompetition,
+    cancelApplication,
+  } = useCompetitionRegistration();
+  const competition = chooseFeaturedCompetition(competitions);
+  const application = findActiveApplication(applications, competition?.id);
+  const actionState = getCompetitionActionState({
+    authenticated: Boolean(user),
+    participant: role === 'participant',
+    registration,
+    legalVersions,
+    competition,
+    application,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  function scrollToRegistration() {
+    document
+      .getElementById('registration')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function handleAction() {
+    setActionError('');
+    setNotice('');
+    if (actionState === 'signed_out' || actionState === 'not_participant') {
+      window.location.assign('/login');
+      return;
+    }
+    if (actionState === 'incomplete') {
+      window.location.assign('/registration');
+      return;
+    }
+    if (actionState === 'guardian_renewal') {
+      window.location.assign('/profile');
+      return;
+    }
+    if (actionState === 'registered') {
+      setCancelError('');
+      setCancelDialogOpen(true);
+      return;
+    }
+    if (actionState !== 'eligible' || !competition) return;
+    setSubmitting(true);
+    try {
+      await registerForCompetition(competition.id);
+      setNotice('კონკურსზე რეგისტრაცია წარმატებით დასრულდა.');
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  async function confirmCancellation() {
+    if (!application) return;
+    setSubmitting(true);
+    setCancelError('');
+    try {
+      await cancelApplication(application.id);
+      setCancelDialogOpen(false);
+      setNotice('კონკურსზე რეგისტრაცია წარმატებით გაუქმდა.');
+    } catch (error) {
+      setCancelError(error instanceof Error ? error.message : getCompetitionErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
   return (
     <>
       <section className={styles.competitionHero}>
         <div className={styles.competitionHeroInner}>
-          <nav className={styles.breadcrumbs} aria-label="პურის ნამცეცების ნავიგაცია">
+          <nav className={styles.breadcrumbs} aria-label="ნავიგაცია">
             <Link to="/">მთავარი</Link>
             <span aria-hidden="true">›</span>
-            <Link to="/competition">კონკურსი</Link>
-            <span aria-hidden="true">›</span>
-            <span>კონკურსის დეტალები</span>
+            <span>კონკურსი</span>
           </nav>
-
           <div className={styles.competitionHeroGrid}>
             <div className={styles.competitionHeroCopy}>
               <span className={styles.statusChip}>
                 <LineIcon name="check-circle" size={14} />
-                რეგისტრაციის სტატუსი დასაზუსტებელია
+                {competition?.status === 'published' ? 'გამოქვეყნებული კონკურსი' : 'კონკურსი'}
               </span>
-              <h1>ახალგაზრდა ლიდერთა კონკურსი</h1>
-              <p>
-                კონკურსის აღწერა და მიზანი დაემატება კლიენტისგან ინფორმაციის მიღების შემდეგ. ეს
-                ტექსტი დროებითია.
-              </p>
-
+              <h1>{competition?.title ?? 'კონკურსი მიუწვდომელია'}</h1>
+              <p>{competition?.description ?? 'კონკურსის ინფორმაცია ამ ეტაპზე მიუწვდომელია.'}</p>
               <div className={styles.competitionActions}>
-                <Link className={styles.accentButton} to="/apply">
+                <button
+                  className={styles.accentButton}
+                  type="button"
+                  onClick={scrollToRegistration}
+                >
                   კონკურსზე რეგისტრაცია
-                </Link>
-                <span className={styles.rulesButton} aria-disabled="true">
-                  წესების ჩამოტვირთვა — მიუწვდომელია
-                </span>
+                </button>
               </div>
-
               <div className={styles.heroMeta}>
-                <span>ბოლო ვადა: დასაზუსტებელია</span>
-                <span>ფორმატი: დასაზუსტებელია</span>
+                <span>
+                  ბოლო ვადა: {formatCompetitionDate(competition?.registration_end ?? null)}
+                </span>
+                <span>საფასური: {competition?.fee === 0 ? 'უფასო' : 'დასაზუსტებელია'}</span>
               </div>
             </div>
-
             <div className={styles.photoPlaceholder}>
               <span>
                 <LineIcon name="camera" size={28} />
               </span>
-              <strong>ფოტო · კონკურსის მონაწილეები</strong>
-              <small>ჩასანაცვლებელია აკადემიის რეალური ფოტოთი · 3:2</small>
+              <strong>ახალგაზრდა ლიდერთა აკადემია</strong>
             </div>
           </div>
         </div>
       </section>
-
       <section className={styles.factsStrip} aria-label="კონკურსის ძირითადი ინფორმაცია">
         <div className={styles.factsGrid}>
-          {competitionFacts.map((fact) => (
+          {[
+            {
+              icon: 'calendar',
+              label: 'რეგისტრაციის ბოლო ვადა',
+              value: formatCompetitionDate(competition?.registration_end ?? null),
+            },
+            { icon: 'users', label: 'მონაწილეები', value: 'დასაზუსტებელია' },
+            { icon: 'map-pin', label: 'ჩატარების ფორმატი', value: 'დასაზუსტებელია' },
+            {
+              icon: 'clock',
+              label: 'კონკურსის თარიღი',
+              value: formatCompetitionDate(competition?.event_date ?? null),
+            },
+          ].map((fact) => (
             <article className={styles.factCard} key={fact.label}>
               <span className={styles.factIcon}>
-                <LineIcon name={fact.icon} size={20} />
+                <LineIcon name={fact.icon as IconName} size={20} />
               </span>
               <div>
                 <h2>{fact.label}</h2>
@@ -172,122 +199,66 @@ export function CompetitionPage() {
           ))}
         </div>
       </section>
-
       <div className={styles.competitionContent}>
-        <div className={styles.competitionMain}>
+        <main className={styles.competitionMain}>
           <section className={styles.detailSection}>
             <SectionHeading icon="info">კონკურსის შესახებ</SectionHeading>
-            <p>
-              კონკურსის აღწერა, მიზანი და ფორმატი დაემატება კლიენტისგან ინფორმაციის მიღების შემდეგ.
-              ეს ტექსტი დროებითია და მხოლოდ განლაგების დემონსტრაციისთვისაა გამოყენებული.
-            </p>
+            <p>{competition?.description ?? 'კონკურსის აღწერა ამ ეტაპზე ხელმისაწვდომი არ არის.'}</p>
           </section>
-
-          <section className={styles.detailSection}>
-            <SectionHeading icon="user-check">ვის შეუძლია მონაწილეობა</SectionHeading>
-            <ul className={styles.requirementList}>
-              {participationRequirements.map((requirement) => (
-                <li key={requirement}>
-                  <LineIcon name="check-circle" size={16} />
-                  {requirement}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className={styles.detailSection}>
-            <SectionHeading icon="clock">კონკურსის ეტაპები</SectionHeading>
-            <ol className={styles.timeline}>
-              {competitionStages.map((stage) => (
-                <li key={stage.title}>
-                  <span className={styles.timelineNumber}>
-                    <LineIcon name={stage.icon} size={18} />
-                  </span>
-                  <div>
-                    <div className={styles.timelineTitle}>
-                      <h3>{stage.title}</h3>
-                      <span>დასაზუსტებელია</span>
-                    </div>
-                    <p>{stage.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className={styles.detailSection}>
-            <SectionHeading icon="clipboard-list">რა ინფორმაცია დაგჭირდებათ</SectionHeading>
-            <div className={styles.requiredGrid}>
-              {requiredInformation.map((item) => (
-                <article className={styles.requiredCard} key={item.title}>
-                  <span>
-                    <LineIcon name={item.icon} size={20} />
-                  </span>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className={styles.detailSection}>
-            <SectionHeading icon="camera">აკადემიის ცხოვრება</SectionHeading>
-            <div className={styles.galleryGrid}>
-              {[1, 2, 3].map((number) => (
-                <div className={styles.galleryPlaceholder} key={number}>
-                  <span>
-                    <LineIcon name="camera" size={22} />
-                  </span>
-                  <small>ფოტო {number}</small>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className={styles.detailSection}>
-            <SectionHeading icon="help-circle">ხშირად დასმული კითხვები</SectionHeading>
-            <QuestionList items={competitionQuestions} />
-          </section>
-        </div>
-
+        </main>
         <aside className={styles.competitionSidebar}>
-          <section className={styles.registrationCard}>
-            <h2>
-              <LineIcon name="trophy" size={20} />
-              რეგისტრაცია
+          <section
+            className={styles.registrationCard}
+            id="registration"
+            aria-labelledby="registration-heading"
+          >
+            <h2 id="registration-heading">
+              <LineIcon name="trophy" size={20} /> რეგისტრაცია
             </h2>
             <p className={styles.deadlineLabel}>რეგისტრაციის ბოლო ვადა</p>
-            <strong>დასაზუსტებელია</strong>
-            <ul>
-              <li>შექმენით ანგარიში</li>
-              <li>შეავსეთ განაცხადი</li>
-              <li>თვალი ადევნეთ სტატუსს</li>
-            </ul>
-            <Link className={styles.sidebarButton} to="/apply">
-              კონკურსზე რეგისტრაცია
-            </Link>
-          </section>
-
-          <section className={styles.chatCard}>
-            <h2>
-              <LineIcon name="message-circle" size={20} />
-              გაქვთ კითხვა?
-            </h2>
-            <p>ჩატბოტის ფუნქცია დაემატება ცალკე ეტაპზე.</p>
-            <span>დაგვისვით კითხვა ჩატში — მიუწვდომელია</span>
+            <strong>{formatCompetitionDate(competition?.registration_end ?? null)}</strong>
+            {loading && <p role="status">იტვირთება…</p>}
+            {loadError && <p role="alert">{loadError}</p>}
+            {actionError && <p role="alert">{actionError}</p>}
+            {notice && <p role="status">{notice}</p>}
+            {application && actionState === 'managed_status' && (
+              <p>{getApplicationStatusLabel(application.status)}</p>
+            )}
+            <button
+              className={`${styles.sidebarButton} ${
+                actionState === 'registered' ? styles.cancelButton : ''
+              }`}
+              type="button"
+              disabled={
+                loading ||
+                submitting ||
+                actionState === 'closed' ||
+                actionState === 'managed_status'
+              }
+              onClick={() => void handleAction()}
+            >
+              {submitting
+                ? 'მუშავდება…'
+                : getCompetitionActionLabel(actionState, application?.status)}
+            </button>
+            {application?.status === 'cancelled' && actionState === 'eligible' && (
+              <p>გაუქმებული განაცხადის ხელახლა რეგისტრაცია შესაძლებელია რეგისტრაციის პერიოდში.</p>
+            )}
           </section>
         </aside>
       </div>
-
-      <section className={styles.finalCallout}>
-        <div>
-          <h2>მზად ხართ განაცხადის გასაგზავნად?</h2>
-          <p>რეგისტრაციის დაწყების დრო და პირობები ჯერ დასაზუსტებელია.</p>
-        </div>
-        <Link className={styles.accentButton} to="/apply">
-          კონკურსზე რეგისტრაცია
-        </Link>
-      </section>
+      {cancelDialogOpen && application && competition && (
+        <ApplicationCancellationDialog
+          competitionName={competition.title}
+          showReRegistrationNotice={Boolean(competition.registration_end)}
+          isSubmitting={submitting}
+          error={cancelError}
+          onClose={() => {
+            if (!submitting) setCancelDialogOpen(false);
+          }}
+          onConfirm={confirmCancellation}
+        />
+      )}
     </>
   );
 }
