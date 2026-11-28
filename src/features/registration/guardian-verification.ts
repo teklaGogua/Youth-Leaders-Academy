@@ -109,7 +109,6 @@ export function getGuardianDocumentVersions(
   };
 }
 
-
 export function getGuardianConfirmationDestination(
   registrationCompleted: unknown,
 ): '/' | '/registration' {

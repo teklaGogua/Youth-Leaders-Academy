@@ -222,7 +222,6 @@ describe('guardian-verification Edge Function request validation', () => {
   });
 });
 
-
 describe('guardian confirmation redirect', () => {
   it('returns to registration after initial consent for an incomplete participant', () => {
     expect(getGuardianConfirmationDestination(false)).toBe('/registration');
