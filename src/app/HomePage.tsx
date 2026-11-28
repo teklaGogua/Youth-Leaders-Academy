@@ -113,18 +113,7 @@ export default function HomePage() {
                   კონკურსის დეტალები
                 </Link>
 
-              </div>
-              {(loadError || actionError) && (
-                <p className={styles.competitionError} role="alert">
-                  {actionError || loadError}
-                </p>
-              )}
-              {notice && (
-                <p className={styles.competitionSuccess} role="status">
-                  {notice}
-                </p>
-              )}
-            </div>
+              </div>            </div>
 
             <dl className={styles.competitionFacts}>
               <div>
