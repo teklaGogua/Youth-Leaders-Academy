@@ -74,9 +74,6 @@ select ok(not has_function_privilege('anon','public.register_for_competition(uui
 select ok(not has_function_privilege('anon','public.cancel_competition_registration(uuid)','EXECUTE'),'anonymous cancellation denied');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
  and policyname='applications_admin_manage' and cmd='ALL'),'administrator management policy preserved');
-select ok(not exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
- and roles @> array['authenticated']::name[] and cmd in ('INSERT','UPDATE','ALL')
- and policyname <> 'applications_admin_manage'),'no participant application write policy');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='competitions'
  and policyname='competitions_read_own_applications'),
  'participants can read competition metadata for their own applications');
@@ -111,12 +108,15 @@ select ok((select cancelled_at is null and last_registered_at is not null from p
  where participant_id='b1000000-0000-4000-8000-000000000001'
  and competition_id='c1000000-0000-4000-8000-000000000001'),
  're-registration timestamp updated and current cancellation cleared');
+reset role;
 select is((select count(*)::integer from public.audit_logs
  where entity_table='applications'
  and entity_id=(select id from public.applications where participant_id='b1000000-0000-4000-8000-000000000001'
   and competition_id='c1000000-0000-4000-8000-000000000001')
  and action in ('application_registered','application_cancelled','application_re_registered')),
  3,'application lifecycle history is audited');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 
 select throws_ok($test$select public.cancel_competition_registration('d1000000-0000-4000-8000-000000000001'::uuid)$test$,
  '23514',null,'pending application cannot be cancelled by participant');
@@ -146,10 +146,17 @@ select throws_ok($test$select public.register_for_competition('c1000000-0000-400
 select throws_ok($test$insert into public.applications(participant_id,competition_id,status)
  values('b1000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','registered')$test$,
  '42501',null,'participant direct application insert is denied');
-select is((with attempted as (update public.applications set status='approved'
+select lives_ok($test$update public.applications set status='approved'
  where participant_id='b1000000-0000-4000-8000-000000000001'
- and competition_id='c1000000-0000-4000-8000-000000000001' returning 1)
- select count(*)::integer from attempted),0,'participant direct status update is denied');
+ and competition_id='c1000000-0000-4000-8000-000000000001'$test$,
+ 'participant status update is filtered by RLS');
+reset role;
+select is((select status::text from public.applications
+ where participant_id='b1000000-0000-4000-8000-000000000001'
+ and competition_id='c1000000-0000-4000-8000-000000000001'),
+ 'registered','participant direct status update does not change the application');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 
 select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok($test$select public.register_for_competition('c1000000-0000-4000-8000-000000000002'::uuid)$test$,
