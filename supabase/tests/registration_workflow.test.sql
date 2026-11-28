@@ -257,7 +257,7 @@ select throws_ok(
 );
 reset role;
 create temporary table participant_legal_acceptance_snapshot as
-select terms_version, terms_accepted_at, privacy_version, privacy_accepted_at
+select terms_version, terms_accepted_at, privacy_version, privacy_accepted_at, completed_at
 from public.participant_registrations
 where user_id = '99999999-9999-4999-8999-999999999999';
 
@@ -276,11 +276,16 @@ select is((select used_at is not null from public.guardian_verification_tokens
   'guardian details edit invalidates the prior outstanding verification link');
 select is((select guardian_verified_at is null and guardian_verified_email is null
     and parental_consent_at is null and parental_consent_rejected_at is null
-    and completed_at is null and step_4_completed_at is null
+    and guardian_consent_pending_at is not null
+    and completed_at is not null and step_4_completed_at is not null
   from public.participant_registrations
   where user_id = '99999999-9999-4999-8999-999999999999'), true,
-  'guardian details edit clears previous verification, consent and registration completion');
+  'guardian profile edit tracks pending consent while preserving historical completion');
 
+select is((select r.completed_at = snapshot.completed_at
+    from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
+    where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian-only edits preserve the original registration completion timestamp');
 select is((select terms_version = '0.1-placeholder' and terms_accepted_at is not null
     from public.participant_registrations
     where user_id = '99999999-9999-4999-8999-999999999999'), true,
@@ -306,10 +311,11 @@ select is(public.confirm_guardian_decision(repeat('y',64), true,
   'success'::text, 'renewed guardian decision succeeds without repeating unchanged participant acceptances');
 reset role;
 select is((select step_4_completed_at is not null and terms_accepted_at is not null
-    and privacy_accepted_at is not null and completed_at is null
+    and privacy_accepted_at is not null and completed_at is not null
+    and guardian_consent_pending_at is null
     from public.participant_registrations
     where user_id = '99999999-9999-4999-8999-999999999999'), true,
-  'renewed guardian consent restores step four while preserving participant acceptance timestamps');
+  'renewed guardian consent clears pending state while preserving historical completion');
 
 update public.legal_documents set version = '0.2-terms-test'
 where document_type = 'terms' and is_current;
