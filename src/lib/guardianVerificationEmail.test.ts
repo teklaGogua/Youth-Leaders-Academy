@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   GUARDIAN_EMAIL_TIMEOUT_MS,
   sendGuardianVerificationEmail,
-} from '../../../supabase/functions/guardian-verification/email.ts';
+} from '../../supabase/functions/guardian-verification/email.ts';
 
 describe('sendGuardianVerificationEmail', () => {
   it('sends the existing guardian message through Brevo with the configured sender', async () => {
