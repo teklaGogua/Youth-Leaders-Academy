@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../../lib/supabase';
 import type { ParticipantRegistration } from '../../lib/database.types';
-import { personalInformationSchema, educationSchema, guardianSchema } from './registration.schemas';
+import {
+  personalInformationSchema,
+  educationSchema,
+  guardianSchema,
+} from './registration.schemas';
 import LineIcon from '../../components/ui/LineIcon';
 import styles from './ProfilePage.module.scss';
 
@@ -12,7 +16,6 @@ type Section = 'personal' | 'education' | 'guardian';
 type GuardianProgress = Pick<
   ParticipantRegistration,
   | 'completed_at'
-  | 'step_3_completed_at'
   | 'guardian_verified_at'
   | 'guardian_verified_email'
   | 'guardian_email'
@@ -89,20 +92,22 @@ const fields: Record<Section, Field[]> = {
   ],
 };
 const responseSchema = z.object({
-  registration: z.object({
-    user_id: z.string(),
-    completed_at: z.string().nullable(),
-    first_name: z.string().nullable(),
-    last_name: z.string().nullable(),
-    age: z.number().nullable(),
-    biography: z.string().nullable(),
-    school: z.string().nullable(),
-    grade: z.string().nullable(),
-    teacher_name: z.string().nullable(),
-    guardian_full_name: z.string().nullable(),
-    guardian_phone: z.string().nullable(),
-    guardian_email: z.string().nullable(),
-  }).passthrough(),
+  registration: z
+    .object({
+      user_id: z.string(),
+      completed_at: z.string().nullable(),
+      first_name: z.string().nullable(),
+      last_name: z.string().nullable(),
+      age: z.number().nullable(),
+      biography: z.string().nullable(),
+      school: z.string().nullable(),
+      grade: z.string().nullable(),
+      teacher_name: z.string().nullable(),
+      guardian_full_name: z.string().nullable(),
+      guardian_phone: z.string().nullable(),
+      guardian_email: z.string().nullable(),
+    })
+    .passthrough(),
   guardianChanged: z.boolean(),
 });
 export function parseProfileRpcResponse(value: unknown) {
