@@ -246,10 +246,9 @@ export default function ProfilePage() {
     setNotice('');
     setGuardianSending(true);
     try {
-      const { data, error: sendError } = await supabase.functions.invoke(
-        'guardian-verification',
-        { body: { action: 'send', participantId: user.id, registrationId: user.id } },
-      );
+      const { data, error: sendError } = await supabase.functions.invoke('guardian-verification', {
+        body: { action: 'send', participantId: user.id, registrationId: user.id },
+      });
       if (sendError) {
         const message = sendError.message ?? '';
         const context = (sendError as { context?: unknown }).context;
@@ -446,9 +445,7 @@ export default function ProfilePage() {
                   })}
                   {section === 'guardian' && guardianReverificationPending && (
                     <div className={styles.guardianWarning} role="alert">
-                      <p>
-                        მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.
-                      </p>
+                      <p>მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.</p>
                       <button
                         type="button"
                         className={styles.primary}
