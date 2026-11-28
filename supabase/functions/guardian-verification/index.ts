@@ -3,7 +3,7 @@ import {
   isGuardianAction,
   isGuardianDecision,
   isGuardianToken,
-  isValidGuardianEmail,
+  hasValidGuardianDetails,
 } from './logic.ts';
 
 const siteUrl = Deno.env.get('SITE_URL');
@@ -125,31 +125,38 @@ Deno.serve(async (request) => {
     .select(
       'guardian_full_name, guardian_phone, guardian_email, guardian_verified_at, ' +
         'guardian_verified_email, parental_consent_at, parental_consent_terms_version, ' +
-        'parental_consent_privacy_version, parental_consent_version, step_3_completed_at',
+        'parental_consent_privacy_version, parental_consent_version',
     )
     .eq('user_id', userId)
     .maybeSingle();
 
   if (registrationError) return json({ error: 'Could not read guardian information' }, 500);
   if (
-    !registration?.step_3_completed_at ||
-    !registration.guardian_full_name ||
-    registration.guardian_full_name.trim().length < 3 ||
-    !registration.guardian_phone ||
-    registration.guardian_phone.trim().length < 6 ||
-    !isValidGuardianEmail(registration.guardian_email)
+    !registration ||
+    !hasValidGuardianDetails(
+      registration.guardian_full_name,
+      registration.guardian_phone,
+      registration.guardian_email,
+    )
   ) {
     return json({ error: 'Save valid guardian information before requesting a link' }, 400);
   }
 
   const { data: currentDocuments, error: documentsError } = await admin
     .from('legal_documents')
-    .select('document_type, version')
+    .select('document_type, version, approved_at')
     .eq('is_current', true)
     .in('document_type', ['terms', 'privacy', 'guardian_consent']);
   if (documentsError) return json({ error: 'Could not verify current legal documents' }, 500);
+  if (
+    !currentDocuments ||
+    currentDocuments.length !== 3 ||
+    currentDocuments.some((document) => !document.approved_at)
+  ) {
+    return json({ error: 'Current approved legal documents are not available' }, 503);
+  }
   const currentVersions = new Map(
-    (currentDocuments ?? []).map((document) => [document.document_type, document.version]),
+    currentDocuments.map((document) => [document.document_type, document.version]),
   );
   const consentIsCurrent =
     registration.parental_consent_at &&
@@ -196,14 +203,6 @@ Deno.serve(async (request) => {
   const tokenHash = await sha256(newToken);
   link.hash = new URLSearchParams({ token: newToken }).toString();
 
-  const { error: revokeError } = await admin
-    .from('guardian_verification_tokens')
-    .update({ used_at: new Date().toISOString() })
-    .eq('user_id', userId)
-    .is('used_at', null);
-
-  if (revokeError) return json({ error: 'Could not prepare a new link' }, 500);
-
   const { error: insertError } = await admin.from('guardian_verification_tokens').insert({
     user_id: userId,
     guardian_email: registration.guardian_email,
@@ -232,7 +231,22 @@ Deno.serve(async (request) => {
       }),
     });
 
-    if (emailResponse.ok) return json({ sent: true });
+    if (emailResponse.ok) {
+      const { error: revokeOldError } = await admin
+        .from('guardian_verification_tokens')
+        .update({ used_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .neq('token_hash', tokenHash)
+        .is('used_at', null);
+      if (revokeOldError) {
+        console.error('New guardian email sent, but older links could not be revoked');
+      }
+      return json({ sent: true });
+    }
+    console.error('Guardian email provider rejected the request', {
+      status: emailResponse.status,
+      requestId: emailResponse.headers.get('x-request-id'),
+    });
   } catch {
     console.error('Guardian email delivery request failed');
   }

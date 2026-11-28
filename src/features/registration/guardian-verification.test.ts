@@ -4,6 +4,7 @@ import {
   isGuardianDecision,
   isGuardianToken,
   isValidGuardianEmail,
+  hasValidGuardianDetails,
 } from '../../../supabase/functions/guardian-verification/logic';
 import {
   getGuardianDocumentVersions,
@@ -204,6 +205,13 @@ describe('guardian-verification Edge Function request validation', () => {
     expect(isGuardianDecision('agree')).toBe(true);
     expect(isGuardianDecision('reject')).toBe(true);
     expect(isGuardianDecision('yes')).toBe(false);
+  });
+
+  it('accepts saved guardian details without requiring a registration-stage timestamp', () => {
+    expect(hasValidGuardianDetails('Nino Gogua', '+995 555 123456', 'parent@example.ge')).toBe(
+      true,
+    );
+    expect(hasValidGuardianDetails('Nino Gogua', '+995 555 123456', 'invalid')).toBe(false);
   });
 
   it('accepts ordinary valid guardian email addresses', () => {

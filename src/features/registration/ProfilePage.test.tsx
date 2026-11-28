@@ -1,5 +1,38 @@
-import { describe, expect, it } from 'vitest';
-import { isGuardianReverificationPending, parseProfileRpcResponse } from './ProfilePage';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ParticipantRegistration } from '../../lib/database.types';
+import ProfilePage, {
+  isGuardianReverificationPending,
+  parseProfileRpcResponse,
+} from './ProfilePage';
+
+const mocks = vi.hoisted(() => ({
+  registration: null as unknown,
+  from: vi.fn(),
+  signOut: vi.fn(),
+  updatePassword: vi.fn(),
+}));
+
+vi.mock('../auth/AuthProvider', () => ({
+  useAuth: () => ({
+    user: { id: 'participant-id', email: 'participant@example.test' },
+    signOut: mocks.signOut,
+    updatePassword: mocks.updatePassword,
+  }),
+}));
+
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: (...args: unknown[]) => mocks.from(...args),
+    rpc: vi.fn(),
+    functions: { invoke: vi.fn() },
+  },
+}));
+
+vi.mock('../../components/ui/LineIcon', () => ({ default: () => null }));
+
 describe('profile RPC response validation', () => {
   it('rejects null and malformed RPC response shapes', () => {
     expect(parseProfileRpcResponse(null).success).toBe(false);
@@ -7,7 +40,8 @@ describe('profile RPC response validation', () => {
       false,
     );
   });
-  it('accepts a structurally valid RPC response', () => {
+
+  it('retains progress and legal acceptance fields from the profile RPC', () => {
     const registration = {
       user_id: 'user-id',
       completed_at: null,
@@ -21,23 +55,49 @@ describe('profile RPC response validation', () => {
       guardian_full_name: 'Parent',
       guardian_phone: '123456',
       guardian_email: 'parent@example.com',
+      step_3_completed_at: '2026-11-28T10:00:00Z',
+      terms_accepted_at: '2026-11-28T09:00:00Z',
+      privacy_accepted_at: '2026-11-28T09:05:00Z',
     };
-    expect(parseProfileRpcResponse({ registration, guardianChanged: false }).success).toBe(true);
+    const result = parseProfileRpcResponse({ registration, guardianChanged: true });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.registration).toMatchObject({
+        step_3_completed_at: registration.step_3_completed_at,
+        terms_accepted_at: registration.terms_accepted_at,
+        privacy_accepted_at: registration.privacy_accepted_at,
+      });
+    }
   });
 });
 
 describe('guardian re-verification profile navigation', () => {
   const registration = {
     completed_at: null,
+    step_1_completed_at: '2026-11-28T08:00:00Z',
+    step_2_completed_at: '2026-11-28T08:30:00Z',
     step_3_completed_at: '2026-11-28T10:00:00Z',
+    step_4_completed_at: null,
+    guardian_full_name: 'Nino Gogua',
+    guardian_phone: '+995 555 123456',
     guardian_verified_at: null,
     guardian_verified_email: null,
     guardian_email: 'parent@example.com',
     parental_consent_at: null,
+    terms_accepted_at: '2026-11-28T09:00:00Z',
+    privacy_accepted_at: '2026-11-28T09:05:00Z',
   };
+
   it('identifies guardian verification and consent as the only outstanding stage', () => {
     expect(isGuardianReverificationPending(registration)).toBe(true);
   });
+
+  it('does not depend on step 3 timestamp when valid saved guardian details exist', () => {
+    expect(isGuardianReverificationPending({ ...registration, step_3_completed_at: null })).toBe(
+      true,
+    );
+  });
+
   it('does not show guardian re-verification after renewed consent and completion', () => {
     expect(
       isGuardianReverificationPending({
@@ -49,12 +109,82 @@ describe('guardian re-verification profile navigation', () => {
       }),
     ).toBe(false);
   });
+
   it('keeps genuinely incomplete registrations on the generic continuation path', () => {
     expect(
       isGuardianReverificationPending({
         ...registration,
+        guardian_full_name: null,
+        guardian_phone: null,
+        guardian_email: null,
         step_3_completed_at: null,
       }),
     ).toBe(false);
+  });
+});
+
+describe('rendered participant profile', () => {
+  let container: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+
+  beforeEach(() => {
+    const databaseState = {
+      user_id: 'participant-id',
+      completed_at: null,
+      step_1_completed_at: '2026-11-28T08:00:00Z',
+      step_2_completed_at: '2026-11-28T08:30:00Z',
+      step_3_completed_at: '2026-11-28T10:00:00Z',
+      step_4_completed_at: null,
+      first_name: 'Ana',
+      last_name: 'Gogua',
+      age: 16,
+      biography: 'Participant biography',
+      school: 'School',
+      grade: '10',
+      teacher_name: 'Teacher',
+      guardian_full_name: 'Nino Gogua',
+      guardian_phone: '+995 555 123456',
+      guardian_email: 'parent@example.com',
+      guardian_verified_at: null,
+      guardian_verified_email: null,
+      parental_consent_at: null,
+      terms_accepted_at: '2026-11-28T09:00:00Z',
+      privacy_accepted_at: '2026-11-28T09:05:00Z',
+    } as unknown as ParticipantRegistration;
+    mocks.registration = databaseState;
+    mocks.from.mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockImplementation(async () => ({
+          data: mocks.registration,
+          error: null,
+        })),
+      }),
+    });
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.clearAllMocks();
+  });
+
+  it('shows the dedicated re-verification action and hides generic continuation for the hosted DB state', async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ProfilePage />
+        </MemoryRouter>,
+      );
+    });
+
+    expect(container.textContent).toContain(
+      'მშობლის / მეურვის მონაცემების ცვლილების გამო საჭიროა ხელახალი დადასტურება და თანხმობა.',
+    );
+    const action = container.querySelector('a[href="/registration"]');
+    expect(action?.textContent).toContain('ხელახალი დადასტურება');
+    expect(container.textContent).not.toContain('რეგისტრაციის გაგრძელება');
   });
 });

@@ -17,9 +17,19 @@ type GuardianProgress = Pick<
   | 'guardian_verified_email'
   | 'guardian_email'
   | 'parental_consent_at'
+  | 'guardian_full_name'
+  | 'guardian_phone'
 >;
 export function isGuardianReverificationPending(row: GuardianProgress | null) {
-  if (!row || row.completed_at || !row.step_3_completed_at) return false;
+  if (!row || row.completed_at) return false;
+  const guardianDetailsSaved = Boolean(
+    row.guardian_full_name?.trim() &&
+      row.guardian_full_name.trim().length >= 3 &&
+      row.guardian_phone?.trim() &&
+      row.guardian_phone.trim().length >= 6 &&
+      row.guardian_email?.trim(),
+  );
+  if (!guardianDetailsSaved) return false;
   return !(
     row.guardian_verified_at &&
     row.guardian_verified_email === row.guardian_email &&
@@ -92,7 +102,7 @@ const responseSchema = z.object({
     guardian_full_name: z.string().nullable(),
     guardian_phone: z.string().nullable(),
     guardian_email: z.string().nullable(),
-  }),
+  }).passthrough(),
   guardianChanged: z.boolean(),
 });
 export function parseProfileRpcResponse(value: unknown) {
@@ -224,13 +234,20 @@ export default function ProfilePage() {
       setValues(fromRow(updated));
       setEditing(null);
       if (section === 'guardian' && parsed.data.guardianChanged) {
-        const { error: sendError } = await supabase.functions.invoke('guardian-verification', {
-          body: { action: 'send', participantId: user?.id, registrationId: user?.id },
-        });
+        const { data: sendResult, error: sendError } = await supabase.functions.invoke(
+          'guardian-verification',
+          { body: { action: 'send', participantId: user?.id, registrationId: user?.id } },
+        );
+        const emailSent =
+          !sendError &&
+          typeof sendResult === 'object' &&
+          sendResult !== null &&
+          'sent' in sendResult &&
+          sendResult.sent === true;
         setNotice(
-          sendError
-            ? 'მონაცემები შენახულია; მეურვის ბმულის გაგზავნა ვერ მოხერხდა.'
-            : 'მეურვის ხელახალი დადასტურების ბმული გაიგზავნა.',
+          emailSent
+            ? 'მეურვის ხელახალი დადასტურების ბმული გაიგზავნა.'
+            : 'მონაცემები შენახულია; მეურვის ბმულის გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.',
         );
       } else setNotice('ცვლილებები წარმატებით შენახულია.');
     } catch {
