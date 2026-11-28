@@ -36,6 +36,7 @@ export type ParticipantRegistration = TimestampFields & {
   parental_consent_terms_version: string | null;
   parental_consent_privacy_version: string | null;
   parental_consent_version: string | null;
+  guardian_consent_pending_at: string | null;
   completed_at: string | null;
 };
 
