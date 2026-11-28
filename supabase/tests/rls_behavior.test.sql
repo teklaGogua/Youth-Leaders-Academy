@@ -18,6 +18,13 @@ values
     '{"full_name":"RLS Participant"}'::jsonb, now(), now()
   ),
   (
+    '99999999-9999-4999-8999-999999999998',
+    'authenticated', 'authenticated', 'rls-admin-crud@example.test',
+    extensions.crypt('SyntheticPassword123', extensions.gen_salt('bf')),
+    now(), '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"full_name":"RLS Admin CRUD"}'::jsonb, now(), now()
+  ),
+  (
     '44444444-4444-4444-8444-444444444444',
     'authenticated', 'authenticated', 'rls-admin@example.test',
     extensions.crypt('SyntheticPassword123', extensions.gen_salt('bf')),
@@ -208,7 +215,7 @@ select ok(
 );
 
 select lives_ok($insert into public.participants (id, user_id, first_name, last_name)
-  values ('99999999-9999-4999-8999-999999999999', '44444444-4444-4444-8444-444444444444', 'Admin Insert', 'Test')$,
+  values ('99999999-9999-4999-8999-999999999999', '99999999-9999-4999-8999-999999999998', 'Admin Insert', 'Test')$,
   'administrator participant insert succeeds');
 select lives_ok($update public.participants set first_name = 'Admin Updated'
   where user_id = '44444444-4444-4444-8444-444444444444'$,
