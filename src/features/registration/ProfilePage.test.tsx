@@ -55,8 +55,9 @@ describe('profile RPC response validation', () => {
       guardian_full_name: 'Parent',
       guardian_phone: '123456',
       guardian_email: 'parent@example.com',
-        terms_accepted_at: '2026-11-28T09:00:00Z',
+      terms_accepted_at: '2026-11-28T09:00:00Z',
       privacy_accepted_at: '2026-11-28T09:05:00Z',
+      step_3_completed_at: '2026-11-28T08:55:00Z',
     };
     const result = parseProfileRpcResponse({ registration, guardianChanged: true });
     expect(result.success).toBe(true);
