@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(37);
+select plan(44);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -236,6 +236,43 @@ select is(
    where user_id = '99999999-9999-4999-8999-999999999999'),
   true, 'completion timestamp is persisted'
 );
+
+
+-- Profile editing regression coverage on a completed participant.
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
+select lives_ok(
+  $test$select public.update_participant_profile('personal', '{"firstName":"Ana","lastName":"Test","age":"14","biography":"A participant biography updated."}'::jsonb)$test$,
+  'personal profile edit succeeds after registration completion'
+);
+select is((select completed_at is not null from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'ordinary personal edit preserves completed registration');
+select throws_ok(
+  $test$select public.update_participant_profile('guardian', '{"guardianFullName":"Parent Test","guardianPhone":"+995555123456","guardianEmail":"invalid-email"}'::jsonb)$test$,
+  '23514', null, 'guardian profile rejects malformed email addresses'
+);
+reset role;
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent@example.test',repeat('z',64),'verification',now()+interval '30 minutes');
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
+select lives_ok(
+  $test$select public.update_participant_profile('guardian', '{"guardianFullName":"Parent Changed","guardianPhone":"+995555123457","guardianEmail":"parent.changed@example.test"}'::jsonb)$test$,
+  'valid changed guardian details can be saved'
+);
+reset role;
+select is((select used_at is not null from public.guardian_verification_tokens
+  where token_hash = repeat('z',64)), true,
+  'guardian details edit invalidates the prior outstanding verification link');
+select is((select guardian_verified_at is null and guardian_verified_email is null
+    and parental_consent_at is null and parental_consent_rejected_at is null
+    and completed_at is null and step_4_completed_at is null
+  from public.participant_registrations
+  where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian details edit clears previous verification, consent and registration completion');
 
 select * from finish();
 rollback;
