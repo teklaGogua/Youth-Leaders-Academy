@@ -148,10 +148,7 @@ Deno.serve(async (request) => {
     .eq('is_current', true)
     .in('document_type', ['terms', 'privacy', 'guardian_consent']);
   if (documentsError) return json({ error: 'Could not verify current legal documents' }, 500);
-  if (
-    !currentDocuments ||
-    currentDocuments.length !== 3
-  ) {
+  if (!currentDocuments || currentDocuments.length !== 3) {
     return json({ error: 'Current legal documents are not available' }, 503);
   }
   const currentVersions = new Map(
