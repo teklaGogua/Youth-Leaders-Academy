@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(55);
+select plan(56);
 
 update public.legal_documents set approved_at = now() where is_current;
 
@@ -311,6 +311,18 @@ select is((select r.privacy_accepted_at = snapshot.privacy_accepted_at
     from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
     where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian-only edits preserve the original Privacy acceptance timestamp');
+
+insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
+values ('99999999-9999-4999-8999-999999999999','parent.changed@example.test',repeat('x',64),'verification',now()+interval '30 minutes');
+set local role service_role;
+select is(public.confirm_guardian_decision(repeat('x',64), false, null, null, null),
+  'success'::text, 'a completed participant guardian rejection is recorded without reopening registration');
+reset role;
+select is((select completed_at is not null and guardian_consent_pending_at is not null
+    and parental_consent_at is null and parental_consent_rejected_at is not null
+    from public.participant_registrations
+    where user_id = '99999999-9999-4999-8999-999999999999'), true,
+  'guardian rejection preserves historical completion and leaves consent pending');
 
 insert into public.guardian_verification_tokens (user_id, guardian_email, token_hash, purpose, expires_at)
 values ('99999999-9999-4999-8999-999999999999','parent.changed@example.test',repeat('y',64),'verification',now()+interval '30 minutes');
