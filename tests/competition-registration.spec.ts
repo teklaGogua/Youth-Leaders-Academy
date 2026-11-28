@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('homepage competition registration', () => {
-  test('shows the signed-out action and directs visitors to authentication', async ({ page }) => {
+test.describe('competition registration navigation', () => {
+  test('homepage is informational and directs to competition details', async ({ page }) => {
     await page.goto('/');
     const competitionSection = page.locator('section[aria-labelledby="featured-title"]');
-    const registrationButton = competitionSection.getByRole('button', { name: 'რეგისტრაცია' });
+    await expect(competitionSection.getByRole('link', { name: 'კონკურსის დეტალები' })).toBeVisible();
+    await expect(competitionSection.getByRole('button')).toHaveCount(0);
+    await expect(competitionSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' })).toHaveAttribute('href', '/competition#registration');
+  });
 
-    await expect(registrationButton).toBeVisible();
-    await registrationButton.click();
-    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+  test('legacy apply route redirects to the competition registration anchor', async ({ page }) => {
+    await page.goto('/apply');
+    await expect(page).toHaveURL(/\/competition#registration$/);
   });
 
   test('keeps the live competition section usable on desktop and mobile', async ({ page }) => {
