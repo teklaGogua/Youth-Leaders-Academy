@@ -152,20 +152,6 @@ export function RegistrationPage() {
       if (registrationResult.error || documentsResult.error) {
         setError('რეგისტრაციის მონაცემების ჩატვირთვა ვერ მოხერხდა.');
       } else {
-        if (
-          registrationResult.data &&
-          !registrationResult.data.completed_at &&
-          registrationResult.data.step_4_completed_at
-        ) {
-          const { error: completionError } = await supabase.rpc(
-            'complete_participant_registration',
-          );
-          if (!active) return;
-          if (!completionError) {
-            navigate('/dashboard', { replace: true });
-            return;
-          }
-        }
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
@@ -761,6 +747,7 @@ export function RegistrationPage() {
 }
 
 export function GuardianVerificationPage() {
+  const navigate = useNavigate();
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -831,6 +818,7 @@ export function GuardianVerificationPage() {
     } else {
       setDecision(value);
       window.history.replaceState(null, '', window.location.pathname);
+      navigate('/', { replace: true });
     }
     setSubmitting(false);
   }
