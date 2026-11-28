@@ -39,14 +39,18 @@ No legal wording is invented by this implementation. The UI's affirmative checkb
 Two email paths must be configured independently:
 
 - **Supabase Auth emails** (signup confirmation, password recovery and email changes): in the Supabase Dashboard open Authentication → SMTP Settings, enable custom SMTP, and provide the SMTP host, port, username, password, sender email and sender name. Use a verified sender domain with SPF, DKIM and DMARC configured. Also set the production Site URL and exact allowed redirect URLs for the frontend auth callback and password-reset route. Do not commit SMTP credentials or put them in Vite variables. The local Supabase stack uses its local email catcher and does not prove production delivery.
-- **Guardian verification and consent email**: the Edge Function uses Resend to send one message containing one link for email verification and the guardian decision. Configure a verified sending domain and SPF/DKIM/DMARC records, then set these Edge Function secrets (never Vite/browser variables):
+- **Guardian verification and consent email**: the Edge Function sends the existing single-link guardian verification/decision message through the Brevo transactional email API. Configure and verify the sender domain in Brevo (including SPF/DKIM/DMARC), then ensure `BREVO_API_KEY` and `GUARDIAN_VERIFICATION_FROM` are set as Supabase Edge Function secrets. The sender secret must contain the verified sender email address only; the function supplies the display name **Youth Leaders Academy**. Keep `SITE_URL` set to the production frontend origin. These are Edge Function secrets, never Vite/browser variables.
 
-  supabase secrets set RESEND_API_KEY=... GUARDIAN_VERIFICATION_FROM="Youth Leaders Academy <verify@example.org>" SITE_URL=https://your-frontend.example.org
-  supabase functions deploy guardian-verification
+  In Supabase Dashboard, open **Edge Functions → Secrets** (or **Project Settings → Edge Functions → Secrets**, depending on the Dashboard layout) and add/update:
+  - `BREVO_API_KEY`: the restricted Brevo API key with transactional email send permission.
+  - `GUARDIAN_VERIFICATION_FROM`: the verified sender address, for example `verify@example.org`.
+  - `SITE_URL`: the production frontend origin, for example `https://your-frontend.example.org`.
 
-Supabase supplies SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to deployed Edge Functions. The function has JWT verification disabled because guardian email links are opened without a participant session. Its send action independently validates the participant bearer JWT with Supabase Auth; the public verify and consent actions accept only single-use token hashes. Never expose the service-role key or Resend API key to the browser.
+  To deploy the updated function from the Dashboard, open **Edge Functions → guardian-verification → Code**, replace the editor contents with the complete `supabase/functions/guardian-verification/index.ts` file from this repository branch, and save/deploy the function. Also create/update the sibling `email.ts` module in the Dashboard function editor if the editor exposes file tabs; otherwise use the Dashboard's function deployment editor to include the complete function bundle. Do not change the function's JWT verification setting.
 
-For local development, set the same three secrets after starting local Supabase and use a test Resend sender/domain. The frontend calls /functions/v1/guardian-verification. Configure the exact frontend URL in Supabase Auth redirect allow-lists.
+Supabase supplies SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to deployed Edge Functions. The function has JWT verification disabled because guardian email links are opened without a participant session. Its send action independently validates the participant bearer JWT with Supabase Auth; the public verify and consent actions accept only single-use token hashes. Never expose the service-role key or Brevo API key to the browser.
+
+For local development, set the same three secrets with the Supabase CLI after starting local Supabase and use a verified Brevo sender/domain. The frontend calls /functions/v1/guardian-verification. Configure the exact frontend URL in Supabase Auth redirect allow-lists.
 
 ## Operational requirements
 
