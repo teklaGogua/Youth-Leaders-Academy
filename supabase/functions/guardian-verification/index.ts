@@ -152,7 +152,7 @@ Deno.serve(async (request) => {
     !currentDocuments ||
     currentDocuments.length !== 3
   ) {
-    return json({ error: 'Current approved legal documents are not available' }, 503);
+    return json({ error: 'Current legal documents are not available' }, 503);
   }
   const currentVersions = new Map(
     currentDocuments.map((document) => [document.document_type, document.version]),
