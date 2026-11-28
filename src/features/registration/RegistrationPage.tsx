@@ -152,6 +152,20 @@ export function RegistrationPage() {
       if (registrationResult.error || documentsResult.error) {
         setError('რეგისტრაციის მონაცემების ჩატვირთვა ვერ მოხერხდა.');
       } else {
+        if (
+          registrationResult.data &&
+          !registrationResult.data.completed_at &&
+          registrationResult.data.step_4_completed_at
+        ) {
+          const { error: completionError } = await supabase.rpc(
+            'complete_participant_registration',
+          );
+          if (!active) return;
+          if (!completionError) {
+            navigate('/dashboard', { replace: true });
+            return;
+          }
+        }
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
@@ -179,7 +193,7 @@ export function RegistrationPage() {
     return () => {
       active = false;
     };
-  }, [user, location.state]);
+  }, [user, location.state, navigate]);
 
   const terms = useMemo(
     () => documents.find((document) => document.document_type === 'terms'),
