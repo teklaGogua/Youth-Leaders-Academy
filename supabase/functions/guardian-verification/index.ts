@@ -1,9 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { sendGuardianVerificationEmail } from './email.ts';
 import {
   isGuardianAction,
   isGuardianDecision,
   isGuardianToken,
   hasValidGuardianDetails,
+  isValidGuardianEmail,
 } from './logic.ts';
 
 const siteUrl = Deno.env.get('SITE_URL');
@@ -191,9 +193,9 @@ Deno.serve(async (request) => {
     return json({ sent: false, alreadyCompleted: true });
   }
 
-  const resendKey = Deno.env.get('RESEND_API_KEY');
+  const brevoApiKey = Deno.env.get('BREVO_API_KEY');
   const from = Deno.env.get('GUARDIAN_VERIFICATION_FROM');
-  if (!resendKey || !from || !siteUrl) {
+  if (!brevoApiKey || !from || !isValidGuardianEmail(from) || !siteUrl) {
     return json({ error: 'Guardian email delivery is not configured on the server' }, 503);
   }
 
@@ -233,21 +235,11 @@ Deno.serve(async (request) => {
   if (insertError) return json({ error: 'Could not create guardian link' }, 500);
 
   try {
-    const emailResponse = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        from,
-        to: [registration.guardian_email],
-        subject: 'Youth Leaders Academy — confirm your guardian decision',
-        text: [
-          'A participant entered this address as their parent or guardian contact.',
-          'Review the documents, then choose Agree or Reject using this link:',
-          link.toString(),
-          'This single-use link expires in 30 minutes. Opening it does not record consent.',
-        ].join('\n\n'),
-      }),
+    const emailResponse = await sendGuardianVerificationEmail({
+      apiKey: brevoApiKey,
+      from,
+      recipient: registration.guardian_email,
+      verificationUrl: link.toString(),
     });
 
     if (emailResponse.ok) {
