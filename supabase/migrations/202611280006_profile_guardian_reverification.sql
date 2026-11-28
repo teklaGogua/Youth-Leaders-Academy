@@ -267,6 +267,7 @@ as $$
       on guardian.document_type = 'guardian_consent' and guardian.is_current
         and guardian.approved_at is not null and guardian.version = r.parental_consent_version
     where r.user_id = p_user_id
+      and (p_user_id = (select auth.uid()) or public.is_administrator())
       and r.guardian_verified_at is not null
       and r.guardian_verified_email = r.guardian_email
       and r.parental_consent_at is not null
