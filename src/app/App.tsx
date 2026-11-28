@@ -1,7 +1,7 @@
 import '../styles/global.scss';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../components/layout/PublicLayout';
-import { AboutPage, CompetitionPage, FAQPage, TemporaryPage } from '../pages/PublicPages';
+import { AboutPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
   AdminPage,
