@@ -21,14 +21,15 @@ type GuardianProgress = Pick<
 >;
 export function isGuardianReverificationPending(row: GuardianProgress | null) {
   if (!row || row.completed_at) return false;
-  const guardianDetailsSaved = Boolean(
-    row.guardian_full_name?.trim() &&
-      row.guardian_full_name.trim().length >= 3 &&
-      row.guardian_phone?.trim() &&
-      row.guardian_phone.trim().length >= 6 &&
-      row.guardian_email?.trim(),
-  );
-  if (!guardianDetailsSaved) return false;
+  if (
+    !row.guardian_full_name?.trim() ||
+    row.guardian_full_name.trim().length < 3 ||
+    !row.guardian_phone?.trim() ||
+    row.guardian_phone.trim().length < 6 ||
+    !row.guardian_email?.trim()
+  ) {
+    return false;
+  }
   return !(
     row.guardian_verified_at &&
     row.guardian_verified_email === row.guardian_email &&
@@ -233,10 +234,14 @@ export default function ProfilePage() {
       setValues(fromRow(updated));
       setEditing(null);
       if (section === 'guardian' && parsed.data.guardianChanged) {
-        const { data: sendResult, error: sendError } = await supabase.functions.invoke(
-          'guardian-verification',
-          { body: { action: 'send', participantId: user?.id, registrationId: user?.id } },
-        );
+        const { data: sendResult, error: sendError } =
+          await supabase.functions.invoke('guardian-verification', {
+            body: {
+              action: 'send',
+              participantId: user?.id,
+              registrationId: user?.id,
+            },
+          });
         const emailSent =
           !sendError &&
           typeof sendResult === 'object' &&
