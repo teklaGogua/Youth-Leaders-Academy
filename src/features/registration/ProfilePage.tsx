@@ -90,19 +90,19 @@ const fields: Record<Section, Field[]> = {
 };
 const responseSchema = z.object({
   registration: z.looseObject({
-      user_id: z.string(),
-      completed_at: z.string().nullable(),
-      first_name: z.string().nullable(),
-      last_name: z.string().nullable(),
-      age: z.number().nullable(),
-      biography: z.string().nullable(),
-      school: z.string().nullable(),
-      grade: z.string().nullable(),
-      teacher_name: z.string().nullable(),
-      guardian_full_name: z.string().nullable(),
-      guardian_phone: z.string().nullable(),
-      guardian_email: z.string().nullable(),
-    }),
+    user_id: z.string(),
+    completed_at: z.string().nullable(),
+    first_name: z.string().nullable(),
+    last_name: z.string().nullable(),
+    age: z.number().nullable(),
+    biography: z.string().nullable(),
+    school: z.string().nullable(),
+    grade: z.string().nullable(),
+    teacher_name: z.string().nullable(),
+    guardian_full_name: z.string().nullable(),
+    guardian_phone: z.string().nullable(),
+    guardian_email: z.string().nullable(),
+  }),
   guardianChanged: z.boolean(),
 });
 export function parseProfileRpcResponse(value: unknown) {
