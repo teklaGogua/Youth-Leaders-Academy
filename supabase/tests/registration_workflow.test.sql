@@ -285,7 +285,7 @@ select is((select terms_version = '0.1-placeholder' and terms_accepted_at is not
     from public.participant_registrations
     where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian-only edits preserve participant Terms acceptance when its version is unchanged');
-select is((select terms_accepted_at = snapshot.terms_accepted_at
+select is((select r.terms_accepted_at = snapshot.terms_accepted_at
     from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
     where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian-only edits preserve the original Terms acceptance timestamp');
@@ -293,7 +293,7 @@ select is((select privacy_version = '0.1-placeholder' and privacy_accepted_at is
     from public.participant_registrations
     where user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian-only edits preserve participant Privacy acceptance when its version is unchanged');
-select is((select privacy_accepted_at = snapshot.privacy_accepted_at
+select is((select r.privacy_accepted_at = snapshot.privacy_accepted_at
     from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
     where r.user_id = '99999999-9999-4999-8999-999999999999'), true,
   'guardian-only edits preserve the original Privacy acceptance timestamp');
