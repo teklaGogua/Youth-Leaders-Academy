@@ -184,6 +184,7 @@ export type Database = {
         Row: {
           id: string;
           actor_id: string | null;
+          reason: string | null;
           action: string;
           entity_table: string;
           entity_id: string | null;
@@ -196,6 +197,40 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      admin_dashboard_summary: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_search_participants: {
+        Args: { p_query?: string; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
+      admin_get_participant_details: { Args: { p_user_id: string }; Returns: Json };
+      admin_list_applications: {
+        Args: {
+          p_query?: string;
+          p_status?: ApplicationStatus;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Json;
+      };
+      admin_manage_competition: {
+        Args: {
+          p_action: string;
+          p_id?: string;
+          p_slug?: string;
+          p_title?: string;
+          p_description?: string;
+          p_start?: string;
+          p_end?: string;
+          p_event_date?: string;
+          p_fee?: number;
+        };
+        Returns: Json;
+      };
+      admin_cancel_application: { Args: { p_id: string; p_reason: string }; Returns: Json };
+      admin_set_account_status: {
+        Args: { p_id: string; p_status: string; p_reason: string };
+        Returns: Json;
+      };
       is_administrator: { Args: Record<PropertyKey, never>; Returns: boolean };
       save_participant_registration_step: {
         Args: { p_step: number; p_payload: Json };

@@ -1,15 +1,15 @@
 import '../styles/global.scss';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../components/layout/PublicLayout';
-import { AboutPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
+import { AboutPage, CompetitionDetailsPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
-  AdminPage,
   AuthCallbackPage,
   ForgotPasswordPage,
   LoginPage,
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
+import AdminPage from '../features/admin/AdminPage';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
 import { CompetitionRegistrationProvider } from '../features/competition/CompetitionRegistrationProvider';
 import DashboardPage from '../features/registration/DashboardPage';
@@ -28,6 +28,7 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/competition" element={<CompetitionPage />} />
+          <Route path="/competition/:competitionId" element={<CompetitionDetailsPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/apply" element={<Navigate to="/competition#registration" replace />} />
@@ -58,7 +59,7 @@ export default function App() {
           }
         />
         <Route
-          path="/admin"
+          path="/admin/*"
           element={
             <ProtectedRoute requiredRole="administrator">
               <AdminPage />

@@ -73,28 +73,16 @@ test('FAQ route renders expandable questions', async ({ page }) => {
   await expect(question).toBeVisible();
 });
 
-test('competition page displays information and registration card', async ({ page }) => {
+test('competition catalog and unknown details render safe empty states', async ({ page }) => {
   await page.goto('/competition');
-
-  await expect(
-    page.getByRole('heading', {
-      name: 'კონკურსის შესახებ',
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  const registrationCard = page.locator('#registration');
-
-  await expect(registrationCard).toBeVisible();
-
-  await expect(
-    registrationCard.getByRole('heading', {
-      name: 'რეგისტრაცია',
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  await expect(registrationCard.getByRole('button')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'კონკურსები', exact: true })).toBeVisible();
+  await expect(page.locator('#registration')).toBeVisible();
+  await page.goto('/competition/missing');
+  await expect(page.getByRole('heading', { name: 'კონკურსი მიუწვდომელია' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ყველა კონკურსი' })).toHaveAttribute(
+    'href',
+    '/competition',
+  );
 });
 
 test('homepage has no horizontal overflow at the approved viewport widths', async ({
@@ -168,4 +156,14 @@ test('unknown route shows not found page', async ({ page }) => {
   await page.goto('/does-not-exist');
 
   await expect(page.getByRole('heading', { name: 'გვერდი ვერ მოიძებნა' })).toBeVisible();
+});
+
+test('short public pages keep the footer at the bottom of the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto('/competition');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer).toBeVisible();
+  const bounds = await footer.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(Math.abs(bounds!.y + bounds!.height - 1200)).toBeLessThanOrEqual(1);
 });

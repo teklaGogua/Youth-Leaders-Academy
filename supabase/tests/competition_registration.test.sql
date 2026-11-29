@@ -72,8 +72,9 @@ select ok(has_function_privilege('authenticated','public.register_for_competitio
 select ok(has_function_privilege('authenticated','public.cancel_competition_registration(uuid)','EXECUTE'),'authenticated cancellation RPC');
 select ok(not has_function_privilege('anon','public.register_for_competition(uuid)','EXECUTE'),'anonymous registration denied');
 select ok(not has_function_privilege('anon','public.cancel_competition_registration(uuid)','EXECUTE'),'anonymous cancellation denied');
-select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
- and policyname='applications_admin_manage' and cmd='ALL'),'administrator management policy preserved');
+select ok(not exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
+ and policyname='applications_admin_manage') and exists(select 1 from pg_policies where schemaname='public' and tablename='applications'
+ and policyname='applications_admin_select' and cmd='SELECT'),'application direct-write policy is removed and admin read policy preserved');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='competitions'
  and policyname='competitions_read_own_applications'),
  'participants can read competition metadata for their own applications');
@@ -146,10 +147,10 @@ select throws_ok($test$select public.register_for_competition('c1000000-0000-400
 select throws_ok($test$insert into public.applications(participant_id,competition_id,status)
  values('b1000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','registered')$test$,
  '42501',null,'participant direct application insert is denied');
-select lives_ok($test$update public.applications set status='approved'
+select throws_ok($test$update public.applications set status='approved'
  where participant_id='b1000000-0000-4000-8000-000000000001'
  and competition_id='c1000000-0000-4000-8000-000000000001'$test$,
- 'participant status update is filtered by RLS');
+ '42501',null,'participant direct status update is denied by table privileges');
 reset role;
 select is((select status::text from public.applications
  where participant_id='b1000000-0000-4000-8000-000000000001'
@@ -175,9 +176,9 @@ select throws_ok($test$select public.cancel_competition_registration('d1000000-0
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
-select lives_ok($test$update public.applications set status='approved'
+select throws_ok($test$update public.applications set status='approved'
  where id='d1000000-0000-4000-8000-000000000001'$test$,
- 'administrator application management remains available');
+ '42501',null,'administrator direct table update is disabled in favor of RPCs');
 
 reset role;
 update public.participant_registrations set guardian_consent_pending_at=now(),

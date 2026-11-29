@@ -5,6 +5,18 @@
   font-family: 'Noto Sans Georgian Variable', 'Noto Sans Georgian', sans-serif;
 }
 
+.layout {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+}
+
 .header {
   position: sticky;
   z-index: 20;
@@ -114,6 +126,7 @@
 }
 
 .footer {
+  flex-shrink: 0;
   padding-block: 40px;
   background: var(--color-navy-900);
   color: var(--color-white);

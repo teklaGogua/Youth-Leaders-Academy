@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(31);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'participants', 'participants table exists');
@@ -91,27 +91,14 @@ select ok(not has_function_privilege('service_role', 'public.write_admin_audit_l
   'service-role clients cannot execute the audit trigger function');
 
 select ok(
-  exists (
-    select 1 from pg_policies
-    where schemaname = 'public'
-      and tablename = 'applications'
-      and policyname = 'applications_admin_manage'
-      and cmd = 'ALL'
-      and with_check like '%is_administrator%'
+  not has_table_privilege('authenticated','public.applications','INSERT')
+  and not has_table_privilege('authenticated','public.applications','UPDATE')
+  and not has_table_privilege('authenticated','public.applications','DELETE')
+  and not exists (
+    select 1 from pg_policies where schemaname='public' and tablename='applications'
+      and policyname='applications_participant_insert_with_guardian_consent'
   ),
-  'application writes are restricted to the administrator policy'
-);
-select ok(
-  exists (
-    select 1 from pg_policies
-    where schemaname = 'public'
-      and tablename = 'applications'
-      and policyname = 'applications_participant_insert_with_guardian_consent'
-      and cmd = 'INSERT'
-      and with_check like '%has_current_guardian_consent%'
-      and with_check like '%auth.uid%'
-  ),
-  'participant application inserts require ownership and current guardian consent'
+  'application table direct writes are revoked and legacy participant insert policy is absent'
 );
 
 select ok(
@@ -124,9 +111,9 @@ select ok(
 );
 
 select ok(not has_table_privilege('authenticated', 'public.participants', 'INSERT'),
-  'participants have column-level insert rights only');
-select ok(has_column_privilege('authenticated', 'public.participants', 'user_id', 'INSERT'),
-  'participants can only create a row for their own user id, subject to RLS');
+  'participants have no table-level insert rights');
+select ok(not has_column_privilege('authenticated', 'public.participants', 'user_id', 'INSERT'),
+  'participants have no column-level insert rights either');
 
 select * from finish();
 rollback;

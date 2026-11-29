@@ -32,6 +32,10 @@ Branch: feat/competition-registration
 - The owner will run Prettier locally. Formatting checks may remain pending until those changes are pushed.
 - A true parallel multi-session database stress test and live hosted RLS/manual acceptance remain outstanding.
 
+## Phase 8 — administrator management (implementation branch)
+
+Branch: feat/phase-8-admin-management. Focused administrator RPCs, direct application-write revocation, deactivation/reactivation, security tests and documentation are in progress. Hosted SQL is not applied. CI must validate migration order and regressions before the PR is considered review-ready.
+
 ## Older PR #3
 
 PR #3 is an older, open draft implementation of the Phase 6 registration/dashboard workflow. Its schema and frontend paths are superseded by the Phase 6 implementation merged through PR #5. It does contain a distinct real-auth integration test/workflow not present in the current CI workflow; review or selectively port that test before closing PR #3. Do not merge PR #3 as-is.

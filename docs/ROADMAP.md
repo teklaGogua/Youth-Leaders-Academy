@@ -23,6 +23,10 @@ Before release:
 3. Complete the manual acceptance checklist and review CI results.
 4. Close older PR #3 only after its unique auth-integration test workflow has been reviewed and either ported or explicitly discarded.
 
+## Phase 8 — administrator backend
+
+A dedicated feature branch is implementing administrator participant search/details, aggregate dashboard statistics, competition lifecycle RPCs, controlled application cancellation, account deactivation/reactivation, audit logging and direct-write security tests. Permanent deletion, selection-based review, payments, notifications and settings remain deferred. Hosted migrations require owner review.
+
 ## Later phases
 
 - Administrator competition management and manual application review.

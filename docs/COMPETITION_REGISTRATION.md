@@ -16,13 +16,12 @@ Repeated registration/cancellation requests are idempotent. Pending, approved an
 
 The hosted project already contains Phase 6 migrations through 202611280008, some applied manually. Do not rerun those migrations, modify their SQL, or repair hosted migration history.
 
-Apply these new migrations in this exact order. Execute each file as a separate SQL Editor run and wait for it to complete before running the next one. The enum value must be committed by migration 009 before migration 010 references it. Migration 012 reconciles participant administrator write policies. Migration 013 restores table-level INSERT/UPDATE privileges to `authenticated`; administrator-only RLS policies remain the authorization gate, and validated participant-profile edits continue through the RPC.
+Apply Phase 7 migrations 009–012 in this exact order (Phase 8 migrations are documented separately): Execute each file as a separate SQL Editor run and wait for it to complete before running the next one. The enum value must be committed by migration 009 before migration 010 references it. Migration 012 reconciles participant administrator write policies. The repository migration history ends at 012. The previously referenced migration 013 restoring broad table write grants is obsolete and does not exist. Do not recreate it. Phase 8 further revokes direct application writes and retains RPC-only application mutations.
 
 1. [202611280009_add_cancelled_application_status.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280009_add_cancelled_application_status.sql)
 2. [202611280010_competition_registration_rpcs.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280010_competition_registration_rpcs.sql)
 3. [202611280011_competition_read_own_applications.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280011_competition_read_own_applications.sql)
 4. [202611280012_reconcile_participant_admin_write_policies.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280012_reconcile_participant_admin_write_policies.sql)
-5. [202611280013_restore_participant_table_write_grants.sql](https://github.com/teklaGogua/Youth-Leaders-Academy/blob/feat/competition-registration/supabase/migrations/202611280013_restore_participant_table_write_grants.sql)
 
 Before running, verify that cancelled is not already in the application_status enum and that the Phase 7 columns/functions are not already present. If any part of a migration was manually applied previously, stop and inspect the schema rather than rerunning it.
 
@@ -121,3 +120,7 @@ No Edge Function changes are part of Phase 7. Do not redeploy guardian-verificat
 The Phase 7 pgTAP suite covers eligibility gates, duplicate/idempotent requests, registration/cancellation/re-registration, ownership isolation, direct-write denial, administrator policy preservation, lifecycle audit events and closed/draft/archived/paid competition rejection. It verifies audit history using the privileged test role while separately asserting that participants cannot read those audit records. Vitest covers homepage state derivation and cancellation-dialog interaction states. CI is the intended database migration/test environment.
 
 A true parallel multi-session stress test and live hosted manual acceptance still need to be completed. Do not treat unit tests or a clean migration run as proof of remote production configuration.
+
+## Public competition catalog
+
+The homepage lists every published competition in the current competitions section; its hero registration link opens the catalog so visitors can choose a competition. The public `/competition` route lists every published competition, and `/competition/:competitionId` displays the selected competition with its own registration and cancellation controls. Draft, archived and unknown records cannot be opened through the public detail route, including when an administrator is signed in. Existing `/apply` links lead to the competition catalog registration anchor. No database migration is required.
