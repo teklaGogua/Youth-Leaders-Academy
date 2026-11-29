@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
 import ApplicationCancellationDialog from '../features/competition/ApplicationCancellationDialog';
 import {
@@ -7,13 +7,16 @@ import {
   useCompetitionRegistration,
 } from '../features/competition/CompetitionRegistrationProvider';
 import {
-  chooseFeaturedCompetition,
+  findPublishedCompetition,
+  isCompetitionRegistrationOpen,
+  publishedCompetitions,
   findActiveApplication,
   formatCompetitionDate,
   getCompetitionActionLabel,
   getCompetitionActionState,
   getApplicationStatusLabel,
 } from '../features/competition/competition.state';
+import type { CompetitionRecord } from '../features/competition/competition.types';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './PublicPages.module.scss';
 
@@ -52,9 +55,94 @@ function QuestionList({ items }: { items: { question: string; answer: string }[]
 }
 
 export function CompetitionPage() {
+  const { competitions, applications, loading, loadError, refresh } = useCompetitionRegistration();
+  const published = publishedCompetitions(competitions);
+
+  return (
+    <section className={styles.simplePage}>
+      <div className={styles.simpleContainer}>
+        <h1>კონკურსები</h1>
+        <p className={styles.simpleLead}>გაეცანით გამოქვეყნებულ კონკურსებს და აირჩიეთ სასურველი.</p>
+        <div id="registration" className={styles.catalogGrid}>
+          {loading && <p role="status">იტვირთება…</p>}
+          {loadError && (
+            <div role="alert">
+              <p>{loadError}</p>
+              <button type="button" onClick={() => void refresh()}>
+                ხელახლა ცდა
+              </button>
+            </div>
+          )}
+          {!loading && !loadError && published.length === 0 && (
+            <p>ამჟამად გამოქვეყნებული კონკურსი არ არის.</p>
+          )}
+          {published.map((competition) => {
+            const application = findActiveApplication(applications, competition.id);
+            return (
+              <article className={styles.catalogCard} key={competition.id}>
+                <span className={styles.statusChip}>
+                  {isCompetitionRegistrationOpen(competition)
+                    ? 'რეგისტრაცია მიმდინარეობს'
+                    : 'გამოქვეყნებული კონკურსი'}
+                </span>
+                <h2>{competition.title}</h2>
+                <p>{competition.description ?? 'კონკურსის აღწერა დასაზუსტებელია.'}</p>
+                <dl>
+                  <dt>რეგისტრაციის ბოლო ვადა</dt>
+                  <dd>{formatCompetitionDate(competition.registration_end)}</dd>
+                  <dt>საფასური</dt>
+                  <dd>
+                    {competition.fee === 0
+                      ? 'უფასო'
+                      : competition.fee === null
+                        ? 'დასაზუსტებელია'
+                        : competition.fee + ' ₾'}
+                  </dd>
+                </dl>
+                {application && <p>{getApplicationStatusLabel(application.status)}</p>}
+                <Link className={styles.sidebarButton} to={'/competition/' + competition.id}>
+                  კონკურსის დეტალები
+                </Link>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function CompetitionDetailsPage() {
+  const { competitionId } = useParams();
+  const { competitions, loading, loadError, refresh } = useCompetitionRegistration();
+  const competition = findPublishedCompetition(competitions, competitionId ?? '');
+
+  if (competition) return <CompetitionDetails key={competition.id} competition={competition} />;
+
+  return (
+    <section className={styles.simplePage}>
+      <div className={styles.simpleContainer}>
+        {loading ? (
+          <p role="status">იტვირთება…</p>
+        ) : loadError ? (
+          <div role="alert">
+            <p>{loadError}</p>
+            <button type="button" onClick={() => void refresh()}>
+              ხელახლა ცდა
+            </button>
+          </div>
+        ) : (
+          <h1>კონკურსი მიუწვდომელია</h1>
+        )}
+        <Link to="/competition">ყველა კონკურსი</Link>
+      </div>
+    </section>
+  );
+}
+
+function CompetitionDetails({ competition }: { competition: CompetitionRecord }) {
   const { user, role } = useAuth();
   const {
-    competitions,
     applications,
     registration,
     legalVersions,
@@ -63,7 +151,6 @@ export function CompetitionPage() {
     registerForCompetition,
     cancelApplication,
   } = useCompetitionRegistration();
-  const competition = chooseFeaturedCompetition(competitions);
   const application = findActiveApplication(applications, competition?.id);
   const actionState = getCompetitionActionState({
     authenticated: Boolean(user),
@@ -78,6 +165,11 @@ export function CompetitionPage() {
   const [cancelError, setCancelError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#registration') document.getElementById('registration')?.scrollIntoView();
+  }, [hash]);
 
   function scrollToRegistration() {
     document
@@ -136,7 +228,9 @@ export function CompetitionPage() {
           <nav className={styles.breadcrumbs} aria-label="ნავიგაცია">
             <Link to="/">მთავარი</Link>
             <span aria-hidden="true">›</span>
-            <span>კონკურსი</span>
+            <Link to="/competition">კონკურსები</Link>
+            <span aria-hidden="true">›</span>
+            <span>{competition.title}</span>
           </nav>
           <div className={styles.competitionHeroGrid}>
             <div className={styles.competitionHeroCopy}>
@@ -232,6 +326,7 @@ export function CompetitionPage() {
               disabled={
                 loading ||
                 submitting ||
+                Boolean(loadError) ||
                 actionState === 'closed' ||
                 actionState === 'managed_status'
               }

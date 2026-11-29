@@ -73,28 +73,16 @@ test('FAQ route renders expandable questions', async ({ page }) => {
   await expect(question).toBeVisible();
 });
 
-test('competition page displays information and registration card', async ({ page }) => {
+test('competition catalog and unknown details render safe empty states', async ({ page }) => {
   await page.goto('/competition');
-
-  await expect(
-    page.getByRole('heading', {
-      name: 'კონკურსის შესახებ',
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  const registrationCard = page.locator('#registration');
-
-  await expect(registrationCard).toBeVisible();
-
-  await expect(
-    registrationCard.getByRole('heading', {
-      name: 'რეგისტრაცია',
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  await expect(registrationCard.getByRole('button')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'კონკურსები', exact: true })).toBeVisible();
+  await expect(page.locator('#registration')).toBeVisible();
+  await page.goto('/competition/missing');
+  await expect(page.getByRole('heading', { name: 'კონკურსი მიუწვდომელია' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ყველა კონკურსი' })).toHaveAttribute(
+    'href',
+    '/competition',
+  );
 });
 
 test('homepage has no horizontal overflow at the approved viewport widths', async ({

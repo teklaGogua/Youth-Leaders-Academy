@@ -1,7 +1,7 @@
 import '../styles/global.scss';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../components/layout/PublicLayout';
-import { AboutPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
+import { AboutPage, CompetitionDetailsPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
   AuthCallbackPage,
@@ -28,6 +28,7 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/competition" element={<CompetitionPage />} />
+          <Route path="/competition/:competitionId" element={<CompetitionDetailsPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/apply" element={<Navigate to="/competition#registration" replace />} />

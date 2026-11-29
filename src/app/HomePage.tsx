@@ -67,6 +67,7 @@ const frequentlyAskedQuestions = [
 export default function HomePage() {
   const { competitions } = useCompetitionRegistration();
   const competition = chooseFeaturedCompetition(competitions);
+  const detailsPath = competition ? '/competition/' + competition.id : '/competition';
 
   return (
     <>
@@ -81,10 +82,10 @@ export default function HomePage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link className={styles.primaryButton} to="/competition#registration">
+              <Link className={styles.primaryButton} to={detailsPath + '#registration'}>
                 კონკურსზე რეგისტრაცია
               </Link>
-              <Link className={styles.secondaryButton} to="/competition">
+              <Link className={styles.secondaryButton} to={detailsPath}>
                 დეტალურად
               </Link>
             </div>
@@ -112,7 +113,7 @@ export default function HomePage() {
                   'ახალი კონკურსის გამოქვეყნების შემდეგ ინფორმაცია აქ გამოჩნდება.'}
               </p>
               <div className={styles.competitionActions}>
-                <Link className={styles.secondaryButton} to="/competition">
+                <Link className={styles.secondaryButton} to={detailsPath}>
                   კონკურსის დეტალები
                 </Link>
               </div>{' '}

@@ -7,6 +7,9 @@ import type {
 } from './competition.types';
 import {
   chooseFeaturedCompetition,
+  findPublishedCompetition,
+  findActiveApplication,
+  publishedCompetitions,
   getCompetitionActionLabel,
   getCompetitionActionState,
   hasCurrentGuardianConsent,
@@ -161,6 +164,21 @@ describe('competition eligibility state', () => {
   it('prefers an open free published competition for the homepage section', () => {
     const draft = { ...competition, id: 'draft', status: 'draft' } as CompetitionRecord;
     expect(chooseFeaturedCompetition([draft, competition], now)?.id).toBe('competition-id');
+  });
+
+  it('lists every published competition and resolves only the requested public record', () => {
+    const second: CompetitionRecord = { ...competition, id: 'second', slug: 'second' };
+    const draft: CompetitionRecord = { ...competition, id: 'draft', status: 'draft' };
+    const archived: CompetitionRecord = { ...competition, id: 'archived', status: 'archived' };
+    const rows = [competition, second, draft, archived];
+
+    expect(publishedCompetitions(rows)).toEqual([competition, second]);
+    expect(findPublishedCompetition(rows, 'second')).toEqual(second);
+    expect(findPublishedCompetition(rows, 'draft')).toBeNull();
+    expect(findPublishedCompetition(rows, 'archived')).toBeNull();
+    expect(findPublishedCompetition(rows, 'missing')).toBeNull();
+    expect(findActiveApplication([application], second.id)).toBeNull();
+    expect(findActiveApplication([application], competition.id)).toEqual(application);
   });
 
   it('provides the requested Georgian action labels', () => {

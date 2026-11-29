@@ -139,11 +139,22 @@ export function getApplicationStatusTone(
   return tones[status];
 }
 
+export function publishedCompetitions(competitions: CompetitionRecord[]): CompetitionRecord[] {
+  return competitions.filter((competition) => competition.status === 'published');
+}
+
+export function findPublishedCompetition(
+  competitions: CompetitionRecord[],
+  id: string,
+): CompetitionRecord | null {
+  return publishedCompetitions(competitions).find((competition) => competition.id === id) ?? null;
+}
+
 export function chooseFeaturedCompetition(
   competitions: CompetitionRecord[],
   now = new Date(),
 ): CompetitionRecord | null {
-  const published = competitions.filter((competition) => competition.status === 'published');
+  const published = publishedCompetitions(competitions);
   return (
     published.find(
       (competition) => competition.fee === 0 && isCompetitionRegistrationOpen(competition, now),

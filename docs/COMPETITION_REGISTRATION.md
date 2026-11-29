@@ -120,3 +120,7 @@ No Edge Function changes are part of Phase 7. Do not redeploy guardian-verificat
 The Phase 7 pgTAP suite covers eligibility gates, duplicate/idempotent requests, registration/cancellation/re-registration, ownership isolation, direct-write denial, administrator policy preservation, lifecycle audit events and closed/draft/archived/paid competition rejection. It verifies audit history using the privileged test role while separately asserting that participants cannot read those audit records. Vitest covers homepage state derivation and cancellation-dialog interaction states. CI is the intended database migration/test environment.
 
 A true parallel multi-session stress test and live hosted manual acceptance still need to be completed. Do not treat unit tests or a clean migration run as proof of remote production configuration.
+
+## Public competition catalog
+
+The homepage highlights one published competition. The public `/competition` route lists every published competition, and `/competition/:competitionId` displays the selected competition with its own registration and cancellation controls. Draft, archived and unknown records cannot be opened through the public detail route, including when an administrator is signed in. Existing `/apply` links lead to the competition catalog registration anchor. No database migration is required.
