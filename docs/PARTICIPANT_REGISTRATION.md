@@ -70,3 +70,7 @@ Guardian decisions remain on a dedicated confirmation view, independent of parti
 ### Testing guardian verification from localhost
 
 The Edge Function accepts the exact production origin from `SITE_URL`. To temporarily enable local testing against hosted Supabase, set the optional Edge Function secret `GUARDIAN_ALLOWED_ORIGINS` to `http://localhost:5173` (comma-separated exact origins if needed) and deploy the updated function bundle with owner approval. Remove the optional origin after testing. Do not change `SITE_URL`: it determines the destination of guardian email links. The origin allowlist is not an authentication mechanism; participant JWT checks and single-use guardian token checks remain mandatory.
+
+### Automatic participant email confirmation continuation
+
+The original registration page retains the just-entered credentials only in component memory for up to ten minutes and attempts standard password sign-in at most once per 30 seconds while visible. It stops on success, non-retryable authentication errors, timeout or navigation away. No anonymous email-status endpoint is used. After reload or timeout, use the sign-in continuation link. The signup resend action uses Supabase Auth with a 60-second client cooldown; server-side rate limits still apply. The confirmation link independently establishes a session in its opening browser and routes to the saved registration step. Only a non-sensitive waiting-screen flag is stored in sessionStorage.

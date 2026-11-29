@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import type { Json, LegalDocument, ParticipantRegistration } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
@@ -13,6 +13,8 @@ import {
 import styles from './RegistrationPage.module.scss';
 import { useAuth } from '../auth/AuthProvider';
 import { registrationSchema } from '../auth/auth.schemas';
+import { watchAccountConfirmation } from '../auth/account-confirmation';
+import { getGeorgianAuthError } from '../auth/auth.errors';
 import { getNextRegistrationStep } from './registration.progress';
 import {
   guardianDecisionRecorded,
@@ -128,11 +130,19 @@ export function RegistrationPage() {
       return false;
     }
   });
+  const pendingCredentials = useRef<{ email: string; password: string } | null>(null);
+  const [confirmationStarted, setConfirmationStarted] = useState<number | null>(null);
+  const [resendUntil, setResendUntil] = useState(0);
+  const [resendRemaining, setResendRemaining] = useState(0);
+  const [resending, setResending] = useState(false);
+  const resendInFlight = useRef(false);
   const userId = user?.id;
   const accountReady = Boolean(userId && role && !authLoading && !profileError);
 
   useEffect(() => {
     if (!accountReady) return;
+    pendingCredentials.current = null;
+    setConfirmationStarted(null);
     try {
       sessionStorage.removeItem('registration-awaiting-email');
     } catch {
@@ -140,6 +150,67 @@ export function RegistrationPage() {
     }
     setAwaitingAccount(false);
   }, [accountReady]);
+
+  useEffect(() => {
+    if (!awaitingAccount || userId || confirmationStarted === null || !supabase) return;
+    const client = supabase;
+    return watchAccountConfirmation(
+      async () => {
+        const credentials = pendingCredentials.current;
+        if (!credentials) return 'stop';
+        const { error } = await client.auth.signInWithPassword(credentials);
+        if (!error) return 'stop';
+        if (error.code === 'email_not_confirmed') return 'wait';
+        if (error.status === 0 || (error.status ?? 0) >= 500) return 'wait';
+        return 'stop';
+      },
+      () => {
+        pendingCredentials.current = null;
+        setConfirmationStarted(null);
+      },
+      confirmationStarted,
+    );
+  }, [awaitingAccount, userId, confirmationStarted]);
+
+  useEffect(() => {
+    return () => {
+      pendingCredentials.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const update = () => {
+      setResendRemaining(Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000)));
+    };
+    update();
+    if (!resendUntil) return;
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendUntil]);
+
+  async function resendAccountConfirmation() {
+    if (!supabase || resendInFlight.current || Date.now() < resendUntil) return;
+    const email = accountEmail.trim();
+    if (!email) return;
+    resendInFlight.current = true;
+    setResending(true);
+    setAccountError('');
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: window.location.origin + '/auth/callback' },
+      });
+      if (resendError) throw resendError;
+      setAccountMessage('თუ დადასტურება საჭიროა, ახალი ბმული გამოიგზავნება ელფოსტაზე.');
+    } catch (resendError) {
+      setAccountError(getGeorgianAuthError(resendError, 'register'));
+    } finally {
+      setResendUntil(Date.now() + 60_000);
+      resendInFlight.current = false;
+      setResending(false);
+    }
+  }
 
   async function refreshRegistration() {
     if (!supabase) return;
@@ -446,9 +517,17 @@ export function RegistrationPage() {
       setAccountMessage(
         requiresConfirmation
           ? 'ანგარიში შეიქმნა. რეგისტრაციის გასაგრძელებლად შეამოწმეთ ელფოსტა და დაადასტურეთ მისამართი. ' +
-              'სხვა მოწყობილობაზე დადასტურების შემდეგ დაბრუნდით აქ და შედით თქვენს ანგარიშში.'
+              'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება ამ გვერდზეც.'
           : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
+      if (requiresConfirmation) {
+        pendingCredentials.current = {
+          email: result.data.email,
+          password: result.data.password,
+        };
+        setConfirmationStarted(Date.now());
+        setResendUntil(Date.now() + 60_000);
+      }
       setAccountPassword('');
       setAccountPasswordConfirmation('');
       setAwaitingAccount(requiresConfirmation);
@@ -478,7 +557,37 @@ export function RegistrationPage() {
         <section className={styles.card}>
           <h1>დაადასტურეთ ელფოსტა</h1>
           {accountMessage && <p role="status">{accountMessage}</p>}
-          <p>თუ ბმული სხვა მოწყობილობაზე გახსენით, რეგისტრაციის გასაგრძელებლად შედით ანგარიშში.</p>
+          <p className={styles.hint}>
+            {confirmationStarted !== null
+              ? 'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება. დატოვეთ გვერდი ღია.'
+              : 'თუ ავტომატური გაგრძელება ვერ მოხერხდა, შედით თქვენს ანგარიშში.'}
+          </p>
+          {confirmationStarted === null && (
+            <Field
+              name="resendEmail"
+              label="ელფოსტა"
+              type="email"
+              value={accountEmail}
+              onChange={setAccountEmail}
+            />
+          )}
+          {accountError && (
+            <p className={styles.error} role="alert">
+              {accountError}
+            </p>
+          )}
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={!configured || !accountEmail.trim() || resending || resendRemaining > 0}
+            onClick={() => void resendAccountConfirmation()}
+          >
+            {resending
+              ? 'იგზავნება…'
+              : resendRemaining > 0
+                ? `ხელახლა გაგზავნა ${resendRemaining} წმ-ში`
+                : 'დადასტურების წერილის ხელახლა გაგზავნა'}
+          </button>
           <Link className={styles.primary} to="/login?resume=registration">
             შესვლა და რეგისტრაციის გაგრძელება
           </Link>
@@ -491,6 +600,8 @@ export function RegistrationPage() {
               } catch {
                 // Storage is optional.
               }
+              pendingCredentials.current = null;
+              setConfirmationStarted(null);
               setAwaitingAccount(false);
             }}
           >
