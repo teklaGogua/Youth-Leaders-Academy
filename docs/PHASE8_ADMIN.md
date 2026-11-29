@@ -6,7 +6,9 @@ Phase 8 adds narrow administrator RPCs for participant search/details, aggregate
 
 1. Run `202611290001_reconcile_application_direct_writes.sql`.
 2. Run `202611290002_admin_management_rpcs.sql`.
-3. Run the Phase 8 pgTAP regression suite.
+3. Run `202611290003_enforce_deactivated_account_mutations.sql`.
+4. Run `202611290004_phase8_search_lifecycle_fixes.sql`.
+5. Verify the Phase 8 pgTAP regression suite in CI before hosted deployment.
 
 Review SQL and inspect the hosted catalog before applying. These migrations are not automatically applied to hosted Supabase.
 
@@ -23,7 +25,7 @@ The legacy participant INSERT policy is dropped and authenticated INSERT/UPDATE/
 - `admin_cancel_application(uuid,text)`: registered-only cancellation with reason.
 - `admin_set_account_status(uuid,text,text)`: deactivation/reactivation. Self-action and administrator targets are rejected; Supabase auth ban is set for deactivation and cleared for reactivation.
 
-Every operation validates active administrator status and writes a minimal audit entry. RPCs are SECURITY DEFINER with empty search_path and restricted EXECUTE grants. Do not expose auth.users directly to the client.
+Every operation validates active administrator status. Mutating operations write a minimal audit entry; cancellation and account-status reasons are stored in the administrator-only audit table. Generic row-change events remain separate from explicit business events. RPCs are SECURITY DEFINER with empty search_path and restricted EXECUTE grants. Do not expose auth.users directly to the client.
 
 ## Deferred
 

@@ -5,6 +5,7 @@ alter table public.profiles add column if not exists account_status text not nul
 alter table public.profiles add column if not exists deactivated_at timestamptz;
 alter table public.profiles add column if not exists deactivated_by uuid references public.profiles(id) on delete set null;
 alter table public.profiles add column if not exists deactivation_reason text;
+alter table public.audit_logs add column if not exists reason text;
 create index if not exists profiles_account_status_idx on public.profiles(account_status);
 
 create or replace function public.is_account_active(p_user_id uuid default auth.uid())
@@ -126,7 +127,8 @@ begin
  if not found then raise exception 'Application not found' using errcode='P0002'; end if;
  if v.status<>'registered'::public.application_status then raise exception 'Only registered applications can be cancelled' using errcode='23514'; end if;
  update public.applications set status='cancelled'::public.application_status,cancelled_at=now() where id=p_id returning * into v;
- insert into public.audit_logs(actor_id,action,entity_table,entity_id) values(auth.uid(),'admin_application_cancelled','applications',v.id);
+ insert into public.audit_logs(actor_id,action,entity_table,entity_id,reason)
+ values(auth.uid(),'admin_application_cancelled','applications',v.id,btrim(p_reason));
  return jsonb_build_object('application',to_jsonb(v),'reason',btrim(p_reason));
 end;$$;
 
@@ -136,7 +138,7 @@ as $$
 declare v public.profiles%rowtype;
 begin
  if not public.is_administrator() then raise exception 'Administrator required' using errcode='42501'; end if;
- if p_status not in ('active','deactivated') or nullif(btrim(p_reason),'') is null or length(btrim(p_reason))>500
+ if p_status is null or p_status not in ('active','deactivated') or nullif(btrim(p_reason),'') is null or length(btrim(p_reason))>500
  then raise exception 'Status and reason required' using errcode='22023'; end if;
  if p_id=auth.uid() then raise exception 'Self-deactivation prohibited' using errcode='42501'; end if;
  select * into v from public.profiles where id=p_id for update;
@@ -147,7 +149,8 @@ begin
  deactivation_reason=case when p_status='deactivated' then btrim(p_reason) else null end
  where id=p_id returning * into v;
  update auth.users set banned_until=case when p_status='deactivated' then now()+interval '100 years' else null end where id=p_id;
- insert into public.audit_logs(actor_id,action,entity_table,entity_id) values(auth.uid(),'admin_account_'||p_status,'profiles',p_id);
+ insert into public.audit_logs(actor_id,action,entity_table,entity_id,reason)
+ values(auth.uid(),'admin_account_'||p_status,'profiles',p_id,btrim(p_reason));
  return jsonb_build_object('id',v.id,'account_status',v.account_status,'deactivated_at',v.deactivated_at);
 end;$$;
 
@@ -161,8 +164,8 @@ create policy participants_read_self_or_admin on public.participants for select 
 using ((user_id=(select auth.uid()) and public.is_account_active(user_id)) or (select public.is_administrator()));
 
 -- Narrow client permissions: all administrator write paths are RPC-mediated.
-revoke insert,update,delete on public.competitions,public.faq_entries,public.participants from authenticated;
-grant select on public.competitions,public.faq_entries,public.participants to authenticated;
+revoke insert,update,delete on public.competitions,public.participants from authenticated;
+grant select on public.competitions,public.participants to authenticated;
 
 revoke all on function public.admin_search_participants(text,int,int) from public,anon,authenticated;
 revoke all on function public.admin_get_participant_details(uuid) from public,anon,authenticated;

@@ -129,11 +129,11 @@ select throws_ok(
   'participant direct profile updates are denied and must use the profile workflow'
 );
 
-update public.applications
-set status = 'approved'
-where participant_id = (
-  select id from public.participants
-  where user_id = '33333333-3333-4333-8333-333333333333'
+select throws_ok(
+  $update public.applications set status = 'approved'
+    where participant_id = '55555555-5555-4555-8555-555555555555'$,
+  '42501', null,
+  'participants cannot directly update applications'
 );
 
 select throws_ok(

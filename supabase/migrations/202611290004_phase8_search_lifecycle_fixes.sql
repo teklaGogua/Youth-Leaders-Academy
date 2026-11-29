@@ -28,7 +28,7 @@ as $$
 declare v public.competitions%rowtype;
 begin
  if not public.is_administrator() then raise exception 'Administrator required' using errcode='42501'; end if;
- if p_action not in ('create','update','publish','archive') then raise exception 'Invalid operation' using errcode='22023'; end if;
+ if p_action is null or p_action not in ('create','update','publish','archive') then raise exception 'Invalid operation' using errcode='22023'; end if;
  if p_status is not null and p_action<>'create' then
   raise exception 'Status changes require publish/archive actions' using errcode='22023';
  end if;
@@ -42,6 +42,7 @@ begin
  elsif p_action='update' then
   select * into v from public.competitions where id=p_id for update;
   if not found then raise exception 'Competition not found' using errcode='P0002'; end if;
+  if v.status='archived' then raise exception 'Archived competition is read-only' using errcode='23514'; end if;
   update public.competitions set slug=coalesce(p_slug,slug),title=coalesce(p_title,title),
    description=coalesce(p_description,description),registration_start=coalesce(p_start,registration_start),
    registration_end=coalesce(p_end,registration_end),event_date=coalesce(p_event_date,event_date),
@@ -49,12 +50,23 @@ begin
  elsif p_action='publish' then
   select * into v from public.competitions where id=p_id for update;
   if not found then raise exception 'Competition not found' using errcode='P0002'; end if;
-  if v.registration_start is null or v.registration_end is null or v.registration_start>=v.registration_end
+  if v.status <> 'draft' then raise exception 'Only drafts can be published' using errcode='23514'; end if;
+  if v.registration_start is null or v.registration_end is null or v.registration_start>v.registration_end
   then raise exception 'Valid registration window required' using errcode='23514'; end if;
   update public.competitions set status='published'::public.competition_status where id=p_id returning * into v;
  else
   update public.competitions set status='archived'::public.competition_status where id=p_id returning * into v;
   if not found then raise exception 'Competition not found' using errcode='P0002'; end if;
+ end if;
+ if nullif(btrim(v.slug),'') is null or nullif(btrim(v.title),'') is null then
+  raise exception 'Slug and title required' using errcode='22023';
+ end if;
+ if v.registration_start is not null and v.registration_end is not null
+   and v.registration_start > v.registration_end then
+  raise exception 'Invalid deadline window' using errcode='23514';
+ end if;
+ if v.status='published' and (v.registration_start is null or v.registration_end is null or v.fee is distinct from 0::numeric) then
+  raise exception 'Published competition requires a registration window and zero fee' using errcode='23514';
  end if;
  insert into public.audit_logs(actor_id,action,entity_table,entity_id) values(auth.uid(),'admin_competition_'||p_action,'competitions',v.id);
  return to_jsonb(v);
