@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import LineIcon from '../../components/ui/LineIcon';
 import Button from '../../components/ui/Button';
 import { supabase } from '../../lib/supabase';
@@ -135,6 +135,9 @@ function getValidationErrors(error: { issues: { path: PropertyKey[]; message: st
 export function LoginPage() {
   const { user, role, loading, profileError, configured, signIn, signOut } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const resumeRegistration = searchParams.get('resume') === 'registration';
+  const destination = resumeRegistration ? '/registration' : getAuthenticatedHomeRoute();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -142,10 +145,10 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && user && role) navigate(getAuthenticatedHomeRoute(), { replace: true });
-  }, [loading, user, role, navigate]);
+    if (!loading && user && role) navigate(destination, { replace: true });
+  }, [loading, user, role, navigate, destination]);
 
-  if (user && role) return <Navigate to={getAuthenticatedHomeRoute()} replace />;
+  if (user && role) return <Navigate to={destination} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,7 +162,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(result.data.email, result.data.password);
-      navigate(getAuthenticatedHomeRoute(), { replace: true });
+      navigate(destination, { replace: true });
     } catch (error) {
       setMessage(getGeorgianAuthError(error, 'login'));
     } finally {
@@ -168,7 +171,14 @@ export function LoginPage() {
   }
 
   return (
-    <FormCard title="შესვლა" description="შედით პირად კაბინეტში განაცხადის სტატუსის სანახავად.">
+    <FormCard
+      title="შესვლა"
+      description={
+        resumeRegistration
+          ? 'ელფოსტის დადასტურების შემდეგ შედით ანგარიშში რეგისტრაციის გასაგრძელებლად.'
+          : 'შედით პირად კაბინეტში განაცხადის სტატუსის სანახავად.'
+      }
+    >
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         {!configured && (
           <p className={styles.error}>სისტემა ჯერ არ არის დაკავშირებული Supabase პროექტთან.</p>

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import type { Json, LegalDocument, ParticipantRegistration } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 import {
@@ -13,12 +13,16 @@ import {
 import styles from './RegistrationPage.module.scss';
 import { useAuth } from '../auth/AuthProvider';
 import { registrationSchema } from '../auth/auth.schemas';
+import { watchAccountConfirmation } from '../auth/account-confirmation';
+import { getGeorgianAuthError } from '../auth/auth.errors';
 import { getNextRegistrationStep } from './registration.progress';
 import {
-  getGuardianConfirmationDestination,
+  guardianDecisionRecorded,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
 } from './guardian-verification';
+
+import { useVerificationRefresh } from './verification-refresh';
 
 const steps = ['პირადი ინფორმაცია', 'განათლება', 'მშობელი / მეურვე', 'სამართლებრივი შეთანხმებები'];
 
@@ -101,7 +105,6 @@ function mapRegistration(row: ParticipantRegistration): RegistrationFormValues {
 
 export function RegistrationPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { user, role, loading: authLoading, profileError, configured, signUp, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountFirstName, setAccountFirstName] = useState('');
@@ -119,12 +122,102 @@ export function RegistrationPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [guardianRequest, setGuardianRequest] = useState<number | null>(null);
+  const [awaitingAccount, setAwaitingAccount] = useState(() => {
+    try {
+      return sessionStorage.getItem('registration-awaiting-email') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const pendingCredentials = useRef<{ email: string; password: string } | null>(null);
+  const [confirmationStarted, setConfirmationStarted] = useState<number | null>(null);
+  const [resendUntil, setResendUntil] = useState(0);
+  const [resendRemaining, setResendRemaining] = useState(0);
+  const [resending, setResending] = useState(false);
+  const resendInFlight = useRef(false);
+  const userId = user?.id;
+  const accountReady = Boolean(userId && role && !authLoading && !profileError);
+
+  useEffect(() => {
+    if (!accountReady) return;
+    pendingCredentials.current = null;
+    setConfirmationStarted(null);
+    try {
+      sessionStorage.removeItem('registration-awaiting-email');
+    } catch {
+      // Storage may be unavailable in private browsers.
+    }
+    setAwaitingAccount(false);
+  }, [accountReady]);
+
+  useEffect(() => {
+    if (!awaitingAccount || userId || confirmationStarted === null || !supabase) return;
+    const client = supabase;
+    return watchAccountConfirmation(
+      async () => {
+        const credentials = pendingCredentials.current;
+        if (!credentials) return 'stop';
+        const { error } = await client.auth.signInWithPassword(credentials);
+        if (!error) return 'stop';
+        if (error.code === 'email_not_confirmed') return 'wait';
+        if (error.status === 0 || (error.status ?? 0) >= 500) return 'wait';
+        return 'stop';
+      },
+      () => {
+        pendingCredentials.current = null;
+        setConfirmationStarted(null);
+      },
+      confirmationStarted,
+    );
+  }, [awaitingAccount, userId, confirmationStarted]);
+
+  useEffect(() => {
+    return () => {
+      pendingCredentials.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const update = () => {
+      setResendRemaining(Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000)));
+    };
+    update();
+    if (!resendUntil) return;
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendUntil]);
+
+  async function resendAccountConfirmation() {
+    if (!supabase || resendInFlight.current || Date.now() < resendUntil) return;
+    const email = accountEmail.trim();
+    if (!email) return;
+    resendInFlight.current = true;
+    setResending(true);
+    setAccountError('');
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: window.location.origin + '/auth/callback' },
+      });
+      if (resendError) throw resendError;
+      setAccountMessage('თუ დადასტურება საჭიროა, ახალი ბმული გამოიგზავნება ელფოსტაზე.');
+    } catch (resendError) {
+      setAccountError(getGeorgianAuthError(resendError, 'register'));
+    } finally {
+      setResendUntil(Date.now() + 60_000);
+      resendInFlight.current = false;
+      setResending(false);
+    }
+  }
 
   async function refreshRegistration() {
     if (!supabase) return;
     const { data, error: loadError } = await supabase
       .from('participant_registrations')
       .select('*')
+      .eq('user_id', userId ?? '')
       .maybeSingle();
     if (loadError) {
       setError('რეგისტრაციის მონაცემების განახლება ვერ მოხერხდა.');
@@ -132,7 +225,6 @@ export function RegistrationPage() {
     }
     if (data) {
       setRegistration(data);
-      setForm(mapRegistration(data));
       setStep(getNextRegistrationStep(data));
     }
   }
@@ -140,13 +232,16 @@ export function RegistrationPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      if (!user || !supabase) {
+      setRegistration(null);
+      setGuardianRequest(null);
+      if (!userId || !supabase) {
+        setForm(emptyRegistrationForm);
         setLoading(false);
         return;
       }
       setLoading(true);
       const [registrationResult, documentsResult] = await Promise.all([
-        supabase.from('participant_registrations').select('*').maybeSingle(),
+        supabase.from('participant_registrations').select('*').eq('user_id', userId).maybeSingle(),
         supabase.from('legal_documents').select('*').eq('is_current', true).order('document_type'),
       ]);
       if (!active) return;
@@ -156,13 +251,9 @@ export function RegistrationPage() {
         if (registrationResult.data) {
           setRegistration(registrationResult.data);
           setForm(mapRegistration(registrationResult.data));
-          setStep(
-            location.state?.resumeGuardianVerification
-              ? 3
-              : getNextRegistrationStep(registrationResult.data),
-          );
+          setStep(getNextRegistrationStep(registrationResult.data));
         } else {
-          const fullName = String(user.user_metadata.full_name ?? '')
+          const fullName = String(user?.user_metadata.full_name ?? '')
             .trim()
             .split(/\s+/);
           setForm({
@@ -180,7 +271,9 @@ export function RegistrationPage() {
     return () => {
       active = false;
     };
-  }, [user, location.state, navigate]);
+    // Reload form values only when the authenticated identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   const terms = useMemo(
     () => documents.find((document) => document.document_type === 'terms'),
@@ -196,6 +289,35 @@ export function RegistrationPage() {
       registration.guardian_full_name === form.guardianFullName.trim() &&
       registration.guardian_phone === form.guardianPhone.trim() &&
       registration.guardian_email === form.guardianEmail.trim().toLowerCase(),
+  );
+
+  useVerificationRefresh(
+    Boolean(userId && registration && !loading && !saving),
+    guardianRequest !== null,
+    guardianRequest,
+    async (signal) => {
+      if (!supabase || !userId) return true;
+      const { data, error: refreshError } = await supabase
+        .from('participant_registrations')
+        .select('*')
+        .eq('user_id', userId)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (signal.aborted || refreshError || !data) return false;
+      setRegistration(data);
+      const decided = guardianDecisionRecorded(data, guardianRequest ?? 0);
+      if (decided && guardianRequest !== null) setGuardianRequest(null);
+      if (
+        step === 3 &&
+        data.guardian_full_name === form.guardianFullName.trim() &&
+        data.guardian_phone === form.guardianPhone.trim() &&
+        data.guardian_email === form.guardianEmail.trim().toLowerCase() &&
+        getNextRegistrationStep(data) === 4
+      ) {
+        setStep(4);
+      }
+      return decided;
+    },
   );
 
   function update<K extends keyof RegistrationFormValues>(
@@ -312,6 +434,7 @@ export function RegistrationPage() {
     setError('');
     setMessage('');
     setSaving(true);
+    const requestedAt = Date.now();
     const result = await saveGuardianBeforeVerification(form, {
       participantId: user.id,
       saveGuardian: async (guardian) => {
@@ -340,6 +463,7 @@ export function RegistrationPage() {
     });
     if (result.status === 'sent' || result.status === 'request_failed') await refreshRegistration();
     if (result.status === 'sent') {
+      setGuardianRequest(requestedAt);
       setMessage(
         'მშობლის/მეურვის ელფოსტაზე გაიგზავნა ერთი ბმული ელფოსტის დასადასტურებლად და თანხმობის ან უარის გამოსახატავად.',
       );
@@ -393,9 +517,27 @@ export function RegistrationPage() {
       setAccountMessage(
         requiresConfirmation
           ? 'ანგარიში შეიქმნა. რეგისტრაციის გასაგრძელებლად შეამოწმეთ ელფოსტა და დაადასტურეთ მისამართი. ' +
-              'დადასტურების შემდეგ რეგისტრაციის გვერდზე გააგრძელებთ პირადი ინფორმაციის შევსებას.'
+              'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება ამ გვერდზეც.'
           : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
+      if (requiresConfirmation) {
+        pendingCredentials.current = {
+          email: result.data.email,
+          password: result.data.password,
+        };
+        setConfirmationStarted(Date.now());
+        setResendUntil(Date.now() + 60_000);
+      }
+      setAccountPassword('');
+      setAccountPasswordConfirmation('');
+      setAwaitingAccount(requiresConfirmation);
+      if (requiresConfirmation) {
+        try {
+          sessionStorage.setItem('registration-awaiting-email', '1');
+        } catch {
+          // The in-memory continuation still works when storage is blocked.
+        }
+      }
       if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
       setAccountError(
@@ -409,6 +551,66 @@ export function RegistrationPage() {
   }
 
   if (authLoading) return <p role="status">მონაცემები იტვირთება…</p>;
+  if (!user && awaitingAccount) {
+    return (
+      <main className={styles.page}>
+        <section className={styles.card}>
+          <h1>დაადასტურეთ ელფოსტა</h1>
+          {accountMessage && <p role="status">{accountMessage}</p>}
+          <p className={styles.hint}>
+            {confirmationStarted !== null
+              ? 'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება. დატოვეთ გვერდი ღია.'
+              : 'თუ ავტომატური გაგრძელება ვერ მოხერხდა, შედით თქვენს ანგარიშში.'}
+          </p>
+          {confirmationStarted === null && (
+            <Field
+              name="resendEmail"
+              label="ელფოსტა"
+              type="email"
+              value={accountEmail}
+              onChange={setAccountEmail}
+            />
+          )}
+          {accountError && (
+            <p className={styles.error} role="alert">
+              {accountError}
+            </p>
+          )}
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={!configured || !accountEmail.trim() || resending || resendRemaining > 0}
+            onClick={() => void resendAccountConfirmation()}
+          >
+            {resending
+              ? 'იგზავნება…'
+              : resendRemaining > 0
+                ? `ხელახლა გაგზავნა ${resendRemaining} წმ-ში`
+                : 'დადასტურების წერილის ხელახლა გაგზავნა'}
+          </button>
+          <Link className={styles.primary} to="/login?resume=registration">
+            შესვლა და რეგისტრაციის გაგრძელება
+          </Link>
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => {
+              try {
+                sessionStorage.removeItem('registration-awaiting-email');
+              } catch {
+                // Storage is optional.
+              }
+              pendingCredentials.current = null;
+              setConfirmationStarted(null);
+              setAwaitingAccount(false);
+            }}
+          >
+            სხვა ანგარიშის შექმნა
+          </button>
+        </section>
+      </main>
+    );
+  }
   if (!user) {
     return (
       <main className={styles.page}>
@@ -621,26 +823,7 @@ export function RegistrationPage() {
                       ? 'მშობელმა/მეურვემ უარი განაცხადა. საჭიროების შემთხვევაში შეგიძლიათ ხელახლა გაუგზავნოთ გადაწყვეტილების ბმული.'
                       : 'მშობლის ელფოსტა დადასტურებულია; საჭიროა მისი მკაფიო თანხმობა ან უარი ელფოსტაზე გაგზავნილი ბმულიდან.'}
                 </p>
-              ) : registration?.step_3_completed_at ? (
-                <button
-                  className={styles.secondary}
-                  type="button"
-                  onClick={() => void refreshRegistration()}
-                  disabled={saving}
-                >
-                  მშობლის ელფოსტის დადასტურების სტატუსის შემოწმება
-                </button>
               ) : null}
-              {registration?.guardian_verified_at && !registration.parental_consent_at && (
-                <button
-                  className={styles.secondary}
-                  type="button"
-                  onClick={() => void refreshRegistration()}
-                  disabled={saving}
-                >
-                  მშობლის გადაწყვეტილების სტატუსის განახლება
-                </button>
-              )}
             </>
           )}
           {step === 4 && (
@@ -748,17 +931,19 @@ export function RegistrationPage() {
 }
 
 export function GuardianVerificationPage() {
-  const navigate = useNavigate();
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [decision, setDecision] = useState<'agree' | 'reject' | null>(null);
   const [documentsNeedReview, setDocumentsNeedReview] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function load() {
+      setLoading(true);
+      setError('');
       const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
       if (!token || token.length < 32 || !supabase) {
         setError('ბმული არასწორია ან ვადაგასულია.');
@@ -779,11 +964,15 @@ export function GuardianVerificationPage() {
       }
       setLoading(false);
     }
-    void load();
+    void load().catch(() => {
+      if (!active) return;
+      setError('კავშირი ვერ დამყარდა. სცადეთ ხელახლა.');
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry]);
 
   async function submitDecision(value: 'agree' | 'reject') {
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
@@ -791,37 +980,41 @@ export function GuardianVerificationPage() {
     setSubmitting(true);
     setError('');
     setDocumentsNeedReview(false);
-    const { data, error: decisionError } = await supabase.functions.invoke(
-      'guardian-verification',
-      {
-        body: {
-          action: 'decide',
-          token,
-          decision: value,
-          ...getGuardianDocumentVersions(documents),
+    try {
+      const { data, error: decisionError } = await supabase.functions.invoke(
+        'guardian-verification',
+        {
+          body: {
+            action: 'decide',
+            token,
+            decision: value,
+            ...getGuardianDocumentVersions(documents),
+          },
         },
-      },
-    );
-    if (data?.stale) {
-      const { data: refreshedDocuments, error: refreshError } = await supabase
-        .from('legal_documents')
-        .select('*')
-        .eq('is_current', true)
-        .order('document_type');
-      if (refreshError) {
-        setError('განახლებული სამართლებრივი დოკუმენტების ჩატვირთვა ვერ მოხერხდა.');
+      );
+      if (data?.stale) {
+        const { data: refreshedDocuments, error: refreshError } = await supabase
+          .from('legal_documents')
+          .select('*')
+          .eq('is_current', true)
+          .order('document_type');
+        if (refreshError) {
+          setError('განახლებული სამართლებრივი დოკუმენტების ჩატვირთვა ვერ მოხერხდა.');
+        } else {
+          setDocuments(refreshedDocuments ?? []);
+          setDocumentsNeedReview(true);
+        }
+      } else if (decisionError || !data?.success) {
+        setError('ბმული არასწორია, ვადაგასულია ან უკვე გამოყენებულია.');
       } else {
-        setDocuments(refreshedDocuments ?? []);
-        setDocumentsNeedReview(true);
+        setDecision(value);
+        window.history.replaceState(null, '', window.location.pathname);
       }
-    } else if (decisionError || !data?.success) {
-      setError('ბმული არასწორია, ვადაგასულია ან უკვე გამოყენებულია.');
-    } else {
-      setDecision(value);
-      window.history.replaceState(null, '', window.location.pathname);
-      navigate(getGuardianConfirmationDestination(data.registrationCompleted), { replace: true });
+    } catch {
+      setError('კავშირი ვერ დამყარდა. გადაამოწმეთ ბმული და სცადეთ ხელახლა.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   if (loading) return <p role="status">ბმული მოწმდება…</p>;
@@ -831,11 +1024,17 @@ export function GuardianVerificationPage() {
         <p className={styles.eyebrow}>Youth Leaders Academy</p>
         <h1>მშობლის / მეურვის დადასტურება და თანხმობა</h1>
         {decision ? (
-          <p className={decision === 'agree' ? styles.success : styles.warning} role="status">
-            {decision === 'agree'
-              ? 'ელფოსტა დადასტურდა და თქვენი თანხმობა დაფიქსირდა. მონაწილეს შეუძლია რეგისტრაციის გაგრძელება.'
-              : 'თქვენი უარი დაფიქსირდა. მონაწილეს რეგისტრაციის დასრულება თანხმობის გარეშე არ შეუძლია.'}
-          </p>
+          <>
+            <p className={decision === 'agree' ? styles.success : styles.warning} role="status">
+              {decision === 'agree'
+                ? 'ელფოსტა დადასტურდა და თქვენი თანხმობა დაფიქსირდა. მონაწილეს შეუძლია რეგისტრაციის გაგრძელება.'
+                : 'თქვენი უარი დაფიქსირდა. მონაწილეს რეგისტრაციის დასრულება თანხმობის გარეშე არ შეუძლია.'}
+            </p>
+            <p>შეგიძლიათ დახუროთ ეს გვერდი.</p>
+            <Link className={styles.secondary} to="/">
+              მთავარ გვერდზე დაბრუნება
+            </Link>
+          </>
         ) : (
           <>
             <p>
@@ -868,9 +1067,18 @@ export function GuardianVerificationPage() {
               </p>
             )}
             {error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
+              <>
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  ბმულის ხელახლა შემოწმება
+                </button>
+              </>
             )}
             <div className={styles.actions}>
               <button

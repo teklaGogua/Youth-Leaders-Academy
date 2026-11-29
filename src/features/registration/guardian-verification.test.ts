@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getGuardianAllowedOrigins,
   isGuardianAction,
   isGuardianDecision,
   isGuardianToken,
@@ -7,7 +8,7 @@ import {
   hasValidGuardianDetails,
 } from '../../../supabase/functions/guardian-verification/logic';
 import {
-  getGuardianConfirmationDestination,
+  guardianDecisionRecorded,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
   type SavedGuardianRegistration,
@@ -222,17 +223,61 @@ describe('guardian-verification Edge Function request validation', () => {
   });
 });
 
-describe('guardian confirmation redirect', () => {
-  it('returns to registration after initial consent for an incomplete participant', () => {
-    expect(getGuardianConfirmationDestination(false)).toBe('/registration');
+describe('guardian decision refresh', () => {
+  const row = {
+    guardian_email: 'parent@example.test',
+    guardian_verified_email: 'parent@example.test',
+    guardian_verified_at: '2026-11-29T12:00:00Z',
+    parental_consent_at: '2026-11-29T12:00:00Z',
+    parental_consent_rejected_at: null,
+  };
+
+  it('recognizes a new acceptance or rejection, but not an old or mismatched decision', () => {
+    const since = Date.parse('2026-11-29T11:59:00Z');
+    expect(guardianDecisionRecorded(row, since)).toBe(true);
+    expect(
+      guardianDecisionRecorded(
+        {
+          ...row,
+          parental_consent_at: null,
+          parental_consent_rejected_at: row.parental_consent_at,
+        },
+        since,
+      ),
+    ).toBe(true);
+    expect(guardianDecisionRecorded(row, Date.parse(row.parental_consent_at))).toBe(false);
+    expect(guardianDecisionRecorded({ ...row, guardian_email: 'other@example.test' }, since)).toBe(
+      false,
+    );
+  });
+});
+
+describe('guardian verification origin allowlist', () => {
+  it('allows the configured site and explicitly enabled localhost only', () => {
+    const allowed = getGuardianAllowedOrigins(
+      'https://academy.example/',
+      'http://localhost:5173, https://preview.example',
+    );
+    expect([...allowed]).toEqual([
+      'https://academy.example',
+      'http://localhost:5173',
+      'https://preview.example',
+    ]);
+    expect(allowed.has('https://academy.example.evil.test')).toBe(false);
+    expect(allowed.has('http://localhost:5174')).toBe(false);
   });
 
-  it('returns to the homepage after re-verification for a completed participant', () => {
-    expect(getGuardianConfirmationDestination(true)).toBe('/');
+  it('rejects wildcard, malformed and credential-bearing origins', () => {
+    const allowed = getGuardianAllowedOrigins(
+      'https://academy.example',
+      '*, null, https://user:pass@evil.test, https://evil.test/path',
+    );
+    expect([...allowed]).toEqual(['https://academy.example']);
   });
 
-  it('does not treat arbitrary redirect values as trusted registration state', () => {
-    expect(getGuardianConfirmationDestination('/admin')).toBe('/registration');
-    expect(getGuardianConfirmationDestination(undefined)).toBe('/registration');
+  it('does not enable localhost on a configured production site by default', () => {
+    expect(getGuardianAllowedOrigins('https://academy.example').has('http://localhost:5173')).toBe(
+      false,
+    );
   });
 });

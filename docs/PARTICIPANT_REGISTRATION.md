@@ -60,3 +60,17 @@ For local development, set the same three secrets with the Supabase CLI after st
 - Replace all three legal placeholders before production registration is enabled.
 - Test invalid, expired, reused, superseded and wrong-email tokens, and consent against outdated document versions.
 - Never run local test migrations or seed data against production.
+
+## Cross-device verification
+
+Signup confirmation can use the existing implicit flow or a one-time signup token hash. For cross-device-safe token-hash confirmation, configure only the Supabase **Confirm signup** email template link as `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup`. Keep the password recovery template unchanged. Apply this configuration only after the new frontend is deployed with owner approval. Do not put passwords or session tokens into application-managed storage. A browser without a valid local session must sign in through the registration continuation link; it cannot inspect another browser's session or query anonymous email status.
+
+Guardian decisions remain on a dedicated confirmation view, independent of participant authentication. The original participant view refreshes the saved registration every five seconds while waiting, for at most 30 minutes, and on focus, visibility and network restoration. Background reads update saved state without replacing unsaved form fields. Final completion and current legal versions remain enforced by the database. Test actual email links in separate browser profiles before release; CI uses synthetic fixtures, not hosted email delivery.
+
+### Testing guardian verification from localhost
+
+The Edge Function accepts the exact production origin from `SITE_URL`. To temporarily enable local testing against hosted Supabase, set the optional Edge Function secret `GUARDIAN_ALLOWED_ORIGINS` to `http://localhost:5173` (comma-separated exact origins if needed) and deploy the updated function bundle with owner approval. Remove the optional origin after testing. Do not change `SITE_URL`: it determines the destination of guardian email links. The origin allowlist is not an authentication mechanism; participant JWT checks and single-use guardian token checks remain mandatory.
+
+### Automatic participant email confirmation continuation
+
+The original registration page retains the just-entered credentials only in component memory for up to ten minutes and attempts standard password sign-in at most once per 30 seconds while visible. It stops on success, non-retryable authentication errors, timeout or navigation away. No anonymous email-status endpoint is used. After reload or timeout, use the sign-in continuation link. The signup resend action uses Supabase Auth with a 60-second client cooldown; server-side rate limits still apply. The confirmation link independently establishes a session in its opening browser and routes to the saved registration step. Only a non-sensitive waiting-screen flag is stored in sessionStorage.
