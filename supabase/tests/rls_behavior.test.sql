@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -123,15 +123,15 @@ select throws_ok(
 );
 
 select throws_ok(
-  $update public.participants set first_name = 'Nino Updated'
-    where user_id = '33333333-3333-4333-8333-333333333333'$,
+  $$update public.participants set first_name = 'Nino Updated'
+    where user_id = '33333333-3333-4333-8333-333333333333'$$,
   '42501', null,
   'participant direct profile updates are denied and must use the profile workflow'
 );
 
 select throws_ok(
-  $update public.applications set status = 'approved'
-    where participant_id = '55555555-5555-4555-8555-555555555555'$,
+  $$update public.applications set status = 'approved'
+    where participant_id = '55555555-5555-4555-8555-555555555555'$$,
   '42501', null,
   'participants cannot directly update applications'
 );

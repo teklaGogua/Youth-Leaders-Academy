@@ -137,6 +137,15 @@ Deno.serve(async (request) => {
   );
   if (authError || !authData.user) return json({ error: 'Authentication required' }, 401);
   const userId = authData.user.id;
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!anonKey) return json({ error: 'Server configuration is incomplete' }, 500);
+  const participant = createClient(url, anonKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: authorization } },
+  });
+  const { data: activeAccount, error: accountError } = await participant.rpc('is_account_active');
+  if (accountError) return json({ error: 'Could not verify account status' }, 500);
+  if (!activeAccount) return json({ error: 'Active account required' }, 403);
 
   if (body.participantId !== userId || body.registrationId !== userId) {
     return json(

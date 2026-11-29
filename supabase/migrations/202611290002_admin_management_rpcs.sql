@@ -5,12 +5,23 @@ alter table public.profiles add column if not exists account_status text not nul
 alter table public.profiles add column if not exists deactivated_at timestamptz;
 alter table public.profiles add column if not exists deactivated_by uuid references public.profiles(id) on delete set null;
 alter table public.profiles add column if not exists deactivation_reason text;
+alter table public.profiles add column if not exists sessions_revoked_at timestamptz;
 alter table public.audit_logs add column if not exists reason text;
 create index if not exists profiles_account_status_idx on public.profiles(account_status);
 
 create or replace function public.is_account_active(p_user_id uuid default auth.uid())
 returns boolean language sql stable security definer set search_path=''
-as $$ select exists(select 1 from public.profiles where id=p_user_id and account_status='active'); $$;
+as $$
+ select exists (
+   select 1 from public.profiles p
+   where p.id = p_user_id and p.account_status = 'active'
+     and (p.id = (select auth.uid()) or public.is_administrator())
+     and (p.sessions_revoked_at is null or p.id <> (select auth.uid()) or exists (
+       select 1 from auth.sessions s
+       where s.user_id = p.id and s.id::text = (select auth.jwt()->>'session_id')
+     ))
+ );
+$$;
 revoke all on function public.is_account_active(uuid) from public,anon;
 grant execute on function public.is_account_active(uuid) to authenticated;
 
@@ -146,9 +157,14 @@ begin
  if v.role='administrator'::public.app_role then raise exception 'Admin accounts require owner authorization' using errcode='42501'; end if;
  update public.profiles set account_status=p_status,deactivated_at=case when p_status='deactivated' then now() else null end,
  deactivated_by=case when p_status='deactivated' then auth.uid() else null end,
- deactivation_reason=case when p_status='deactivated' then btrim(p_reason) else null end
+ deactivation_reason=case when p_status='deactivated' then btrim(p_reason) else null end,
+ sessions_revoked_at=case when p_status='deactivated' then now() else sessions_revoked_at end
  where id=p_id returning * into v;
  update auth.users set banned_until=case when p_status='deactivated' then now()+interval '100 years' else null end where id=p_id;
+ if p_status='deactivated' then
+  delete from auth.refresh_tokens where user_id=p_id::text;
+  delete from auth.sessions where user_id=p_id;
+ end if;
  insert into public.audit_logs(actor_id,action,entity_table,entity_id,reason)
  values(auth.uid(),'admin_account_'||p_status,'profiles',p_id,btrim(p_reason));
  return jsonb_build_object('id',v.id,'account_status',v.account_status,'deactivated_at',v.deactivated_at);
@@ -158,7 +174,7 @@ end;$$;
 -- deactivation RPC; sensitive application RPCs require an active profile in the revised checks.
 drop policy if exists profiles_read_self_or_admin on public.profiles;
 create policy profiles_read_self_or_admin on public.profiles for select to authenticated
-using ((id=(select auth.uid()) and account_status='active') or (select public.is_administrator()));
+using ((id=(select auth.uid()) and public.is_account_active(id)) or (select public.is_administrator()));
 drop policy if exists participants_read_self_or_admin on public.participants;
 create policy participants_read_self_or_admin on public.participants for select to authenticated
 using ((user_id=(select auth.uid()) and public.is_account_active(user_id)) or (select public.is_administrator()));
