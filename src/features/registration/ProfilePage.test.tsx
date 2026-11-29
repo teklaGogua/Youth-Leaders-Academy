@@ -160,6 +160,8 @@ describe('rendered participant profile', () => {
     mocks.invoke.mockResolvedValue({ data: { sent: true }, error: null });
     mocks.from.mockReturnValue({
       select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnThis(),
+        abortSignal: vi.fn().mockReturnThis(),
         maybeSingle: vi.fn().mockImplementation(async () => ({
           data: mocks.registration,
           error: null,

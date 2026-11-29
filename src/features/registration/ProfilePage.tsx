@@ -218,7 +218,7 @@ export default function ProfilePage() {
   useVerificationRefresh(
     Boolean(user && row && !loading && !saving && !guardianSending),
     guardianRequest !== null,
-    String(guardianRequest),
+    guardianRequest,
     async (signal) => {
       if (!supabase || !user) return true;
       const { data, error: refreshError } = await supabase

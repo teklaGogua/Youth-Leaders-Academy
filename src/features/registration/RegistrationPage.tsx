@@ -121,8 +121,25 @@ export function RegistrationPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [guardianRequest, setGuardianRequest] = useState<number | null>(null);
-  const [awaitingAccount, setAwaitingAccount] = useState(false);
+  const [awaitingAccount, setAwaitingAccount] = useState(() => {
+    try {
+      return sessionStorage.getItem('registration-awaiting-email') === '1';
+    } catch {
+      return false;
+    }
+  });
   const userId = user?.id;
+  const accountReady = Boolean(userId && role && !authLoading && !profileError);
+
+  useEffect(() => {
+    if (!accountReady) return;
+    try {
+      sessionStorage.removeItem('registration-awaiting-email');
+    } catch {
+      // Storage may be unavailable in private browsers.
+    }
+    setAwaitingAccount(false);
+  }, [accountReady]);
 
   async function refreshRegistration() {
     if (!supabase) return;
@@ -144,7 +161,10 @@ export function RegistrationPage() {
   useEffect(() => {
     let active = true;
     async function load() {
+      setRegistration(null);
+      setGuardianRequest(null);
       if (!userId || !supabase) {
+        setForm(emptyRegistrationForm);
         setLoading(false);
         return;
       }
@@ -203,7 +223,7 @@ export function RegistrationPage() {
   useVerificationRefresh(
     Boolean(userId && registration && !loading && !saving),
     guardianRequest !== null,
-    String(guardianRequest),
+    guardianRequest,
     async (signal) => {
       if (!supabase || !userId) return true;
       const { data, error: refreshError } = await supabase
@@ -432,6 +452,13 @@ export function RegistrationPage() {
       setAccountPassword('');
       setAccountPasswordConfirmation('');
       setAwaitingAccount(requiresConfirmation);
+      if (requiresConfirmation) {
+        try {
+          sessionStorage.setItem('registration-awaiting-email', '1');
+        } catch {
+          // The in-memory continuation still works when storage is blocked.
+        }
+      }
       if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
       setAccountError(
@@ -450,11 +477,25 @@ export function RegistrationPage() {
       <main className={styles.page}>
         <section className={styles.card}>
           <h1>დაადასტურეთ ელფოსტა</h1>
-          <p role="status">{accountMessage}</p>
+          {accountMessage && <p role="status">{accountMessage}</p>}
           <p>თუ ბმული სხვა მოწყობილობაზე გახსენით, რეგისტრაციის გასაგრძელებლად შედით ანგარიშში.</p>
           <Link className={styles.primary} to="/login?resume=registration">
             შესვლა და რეგისტრაციის გაგრძელება
           </Link>
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => {
+              try {
+                sessionStorage.removeItem('registration-awaiting-email');
+              } catch {
+                // Storage is optional.
+              }
+              setAwaitingAccount(false);
+            }}
+          >
+            სხვა ანგარიშის შექმნა
+          </button>
         </section>
       </main>
     );
@@ -804,10 +845,13 @@ export function GuardianVerificationPage() {
   const [error, setError] = useState('');
   const [decision, setDecision] = useState<'agree' | 'reject' | null>(null);
   const [documentsNeedReview, setDocumentsNeedReview] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function load() {
+      setLoading(true);
+      setError('');
       const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
       if (!token || token.length < 32 || !supabase) {
         setError('ბმული არასწორია ან ვადაგასულია.');
@@ -828,11 +872,15 @@ export function GuardianVerificationPage() {
       }
       setLoading(false);
     }
-    void load();
+    void load().catch(() => {
+      if (!active) return;
+      setError('კავშირი ვერ დამყარდა. სცადეთ ხელახლა.');
+      setLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry]);
 
   async function submitDecision(value: 'agree' | 'reject') {
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
@@ -840,36 +888,41 @@ export function GuardianVerificationPage() {
     setSubmitting(true);
     setError('');
     setDocumentsNeedReview(false);
-    const { data, error: decisionError } = await supabase.functions.invoke(
-      'guardian-verification',
-      {
-        body: {
-          action: 'decide',
-          token,
-          decision: value,
-          ...getGuardianDocumentVersions(documents),
+    try {
+      const { data, error: decisionError } = await supabase.functions.invoke(
+        'guardian-verification',
+        {
+          body: {
+            action: 'decide',
+            token,
+            decision: value,
+            ...getGuardianDocumentVersions(documents),
+          },
         },
-      },
-    );
-    if (data?.stale) {
-      const { data: refreshedDocuments, error: refreshError } = await supabase
-        .from('legal_documents')
-        .select('*')
-        .eq('is_current', true)
-        .order('document_type');
-      if (refreshError) {
-        setError('განახლებული სამართლებრივი დოკუმენტების ჩატვირთვა ვერ მოხერხდა.');
+      );
+      if (data?.stale) {
+        const { data: refreshedDocuments, error: refreshError } = await supabase
+          .from('legal_documents')
+          .select('*')
+          .eq('is_current', true)
+          .order('document_type');
+        if (refreshError) {
+          setError('განახლებული სამართლებრივი დოკუმენტების ჩატვირთვა ვერ მოხერხდა.');
+        } else {
+          setDocuments(refreshedDocuments ?? []);
+          setDocumentsNeedReview(true);
+        }
+      } else if (decisionError || !data?.success) {
+        setError('ბმული არასწორია, ვადაგასულია ან უკვე გამოყენებულია.');
       } else {
-        setDocuments(refreshedDocuments ?? []);
-        setDocumentsNeedReview(true);
+        setDecision(value);
+        window.history.replaceState(null, '', window.location.pathname);
       }
-    } else if (decisionError || !data?.success) {
-      setError('ბმული არასწორია, ვადაგასულია ან უკვე გამოყენებულია.');
-    } else {
-      setDecision(value);
-      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      setError('კავშირი ვერ დამყარდა. გადაამოწმეთ ბმული და სცადეთ ხელახლა.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   if (loading) return <p role="status">ბმული მოწმდება…</p>;
@@ -922,9 +975,18 @@ export function GuardianVerificationPage() {
               </p>
             )}
             {error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
+              <>
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  ბმულის ხელახლა შემოწმება
+                </button>
+              </>
             )}
             <div className={styles.actions}>
               <button

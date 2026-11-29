@@ -110,4 +110,24 @@ describe('Supabase auth callback', () => {
       ),
     ).resolves.toEqual({ status: 'invalid_link' });
   });
+  it('rejects expired signup tokens without establishing a session', async () => {
+    const auth = createAuth();
+    auth.verifyOtp.mockResolvedValueOnce({
+      data: { session: null },
+      error: { status: 403, code: 'otp_expired' },
+    });
+    await expect(
+      processAuthCallback(auth.auth, 'https://example.test/auth/callback?token_hash=expired&type=signup'),
+    ).resolves.toEqual({ status: 'invalid_link' });
+    expect(auth.setSession).not.toHaveBeenCalled();
+  });
+
+  it('allows a retry after a temporary network failure', async () => {
+    const auth = createAuth();
+    auth.verifyOtp.mockRejectedValueOnce(new Error('offline'));
+    const url = 'https://example.test/auth/callback?token_hash=retry&type=signup';
+    await expect(processAuthCallback(auth.auth, url)).resolves.toEqual({ status: 'session_error' });
+    await expect(processAuthCallback(auth.auth, url)).resolves.toEqual({ status: 'success' });
+    expect(auth.verifyOtp).toHaveBeenCalledTimes(2);
+  });
 });

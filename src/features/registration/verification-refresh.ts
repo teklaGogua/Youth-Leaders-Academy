@@ -6,8 +6,8 @@ export const GUARDIAN_POLL_LIMIT_MS = 30 * 60 * 1000;
 export function watchVerification(
   refresh: (signal: AbortSignal) => Promise<boolean>,
   polling: boolean,
+  deadline = Date.now() + GUARDIAN_POLL_LIMIT_MS,
 ) {
-  const deadline = Date.now() + GUARDIAN_POLL_LIMIT_MS;
   const controller = new AbortController();
   let running = false;
   let finished = false;
@@ -24,7 +24,9 @@ export function watchVerification(
     } finally {
       running = false;
       if (polling && !finished && !controller.signal.aborted && Date.now() < deadline) {
-        timer = setTimeout(() => void tick(), GUARDIAN_POLL_INTERVAL_MS);
+        timer = setTimeout(() => {
+          if (Date.now() < deadline) void tick();
+        }, GUARDIAN_POLL_INTERVAL_MS);
       }
     }
   }
@@ -35,7 +37,7 @@ export function watchVerification(
   window.addEventListener('focus', onVisible);
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onVisible);
-  if (polling) void tick();
+  if (polling && Date.now() < deadline) void tick();
 
   return () => {
     controller.abort();
@@ -49,7 +51,7 @@ export function watchVerification(
 export function useVerificationRefresh(
   enabled: boolean,
   polling: boolean,
-  key: string,
+  requestedAt: number | null,
   refresh: (signal: AbortSignal) => Promise<boolean>,
 ) {
   const latest = useRef(refresh);
@@ -59,6 +61,10 @@ export function useVerificationRefresh(
 
   useEffect(() => {
     if (!enabled) return;
-    return watchVerification((signal) => latest.current(signal), polling);
-  }, [enabled, polling, key]);
+    return watchVerification(
+      (signal) => latest.current(signal),
+      polling,
+      (requestedAt ?? Date.now()) + GUARDIAN_POLL_LIMIT_MS,
+    );
+  }, [enabled, polling, requestedAt]);
 }
