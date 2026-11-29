@@ -74,3 +74,7 @@ The Edge Function accepts the exact production origin from `SITE_URL`. To tempor
 ### Automatic participant email confirmation continuation
 
 The original registration page retains the just-entered credentials only in component memory for up to ten minutes and attempts standard password sign-in at most once per 30 seconds while visible. It stops on success, non-retryable authentication errors, timeout or navigation away. No anonymous email-status endpoint is used. After reload or timeout, use the sign-in continuation link. The signup resend action uses Supabase Auth with a 60-second client cooldown; server-side rate limits still apply. The confirmation link independently establishes a session in its opening browser and routes to the saved registration step. Only a non-sensitive waiting-screen flag is stored in sessionStorage.
+
+### Guardian email and signup feedback
+
+The signup waiting screen gives neutral feedback rather than confirming whether a public email address is registered. Existing users can sign in or recover their password. Guardian email must differ from the authenticated participant email, ignoring case and surrounding whitespace. Registration, profile edits and the guardian-send Edge Function enforce this rule. The database guard migration must be applied before claiming database enforcement.

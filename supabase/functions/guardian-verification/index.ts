@@ -3,6 +3,7 @@ import { sendGuardianVerificationEmail } from './email.ts';
 import {
   getGuardianAllowedOrigins,
   isGuardianAction,
+  isSameGuardianEmail,
   isGuardianDecision,
   isGuardianToken,
   hasValidGuardianDetails,
@@ -184,6 +185,10 @@ Deno.serve(async (request) => {
     )
   ) {
     return json({ error: 'Save valid guardian information before requesting a link' }, 400);
+  }
+
+  if (isSameGuardianEmail(registration.guardian_email, authData.user.email)) {
+    return json({ error: 'Guardian email must differ from participant email' }, 400);
   }
 
   const { data: currentDocuments, error: documentsError } = await admin

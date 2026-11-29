@@ -164,3 +164,24 @@
     flex-direction: column-reverse;
   }
 }
+
+.confirmationActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 24px;
+}
+.confirmationActions .primary,
+.confirmationActions .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.recoveryLink {
+  color: var(--color-navy-700);
+  text-align: center;
+  padding: 12px;
+}

@@ -1,4 +1,10 @@
 import { guardianSchema, type RegistrationFormValues } from './registration.schemas';
+import { isSameGuardianEmail } from '../../../supabase/functions/guardian-verification/logic';
+
+export const SAME_GUARDIAN_EMAIL_MESSAGE =
+  'ეს ელფოსტა უკვე გამოყენებულია მონაწილის ანგარიშისთვის. გთხოვთ, მიუთითოთ მშობლის ან მეურვის სხვა ელფოსტა.';
+
+export { isSameGuardianEmail } from '../../../supabase/functions/guardian-verification/logic';
 
 type GuardianDetails = Pick<
   RegistrationFormValues,
@@ -15,6 +21,7 @@ export type SavedGuardianRegistration = {
 
 type GuardianVerificationDependencies = {
   participantId: string;
+  participantEmail?: string;
   saveGuardian: (guardian: GuardianDetails) => Promise<{ error: string | null }>;
   loadRegistration: () => Promise<{
     data: SavedGuardianRegistration | null;
@@ -44,6 +51,10 @@ export async function saveGuardianBeforeVerification(
       status: 'invalid',
       message: parsed.error.issues[0]?.message ?? 'შეამოწმეთ მშობლის/მეურვის მონაცემები.',
     };
+  }
+
+  if (isSameGuardianEmail(parsed.data.guardianEmail, dependencies.participantEmail)) {
+    return { status: 'invalid', message: SAME_GUARDIAN_EMAIL_MESSAGE };
   }
 
   const guardian = {
