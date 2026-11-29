@@ -29,3 +29,26 @@ export function hasValidGuardianDetails(
     isValidGuardianEmail(email)
   );
 }
+
+/** Explicit origin allowlist; never reflect an untrusted Origin header. */
+export function getGuardianAllowedOrigins(siteUrl?: string, extraOrigins?: string): Set<string> {
+  const allowed = new Set<string>();
+  for (const value of [siteUrl ?? 'http://localhost:5173', ...(extraOrigins ?? '').split(',')]) {
+    try {
+      const url = new URL(value.trim());
+      if (
+        (url.protocol === 'https:' || url.protocol === 'http:') &&
+        !url.username &&
+        !url.password &&
+        url.pathname === '/' &&
+        !url.search &&
+        !url.hash
+      ) {
+        allowed.add(url.origin);
+      }
+    } catch {
+      // Invalid configuration must not allow an arbitrary origin.
+    }
+  }
+  return allowed;
+}

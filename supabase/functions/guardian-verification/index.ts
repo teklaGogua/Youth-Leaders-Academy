@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendGuardianVerificationEmail } from './email.ts';
 import {
+  getGuardianAllowedOrigins,
   isGuardianAction,
   isGuardianDecision,
   isGuardianToken,
@@ -9,18 +10,7 @@ import {
 } from './logic.ts';
 
 const siteUrl = Deno.env.get('SITE_URL');
-const corsHeaders = {
-  'Access-Control-Allow-Origin': siteUrl ?? 'http://localhost:5173',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-function json(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
+const allowedOrigins = getGuardianAllowedOrigins(siteUrl, Deno.env.get('GUARDIAN_ALLOWED_ORIGINS'));
 
 async function sha256(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -35,6 +25,26 @@ function randomToken() {
 }
 
 Deno.serve(async (request) => {
+  const origin = request.headers.get('Origin');
+  const corsHeaders: Record<string, string> = {
+    Vary: 'Origin',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  };
+  if (origin && allowedOrigins.has(origin)) {
+    corsHeaders['Access-Control-Allow-Origin'] = origin;
+  }
+
+  function json(body: Record<string, unknown>, status = 200) {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  if (origin && !allowedOrigins.has(origin)) {
+    return json({ error: 'Origin not allowed' }, 403);
+  }
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 

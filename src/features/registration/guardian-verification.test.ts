@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getGuardianAllowedOrigins,
   isGuardianAction,
   isGuardianDecision,
   isGuardianToken,
@@ -246,6 +247,36 @@ describe('guardian decision refresh', () => {
     ).toBe(true);
     expect(guardianDecisionRecorded(row, Date.parse(row.parental_consent_at))).toBe(false);
     expect(guardianDecisionRecorded({ ...row, guardian_email: 'other@example.test' }, since)).toBe(
+      false,
+    );
+  });
+});
+
+describe('guardian verification origin allowlist', () => {
+  it('allows the configured site and explicitly enabled localhost only', () => {
+    const allowed = getGuardianAllowedOrigins(
+      'https://academy.example/',
+      'http://localhost:5173, https://preview.example',
+    );
+    expect([...allowed]).toEqual([
+      'https://academy.example',
+      'http://localhost:5173',
+      'https://preview.example',
+    ]);
+    expect(allowed.has('https://academy.example.evil.test')).toBe(false);
+    expect(allowed.has('http://localhost:5174')).toBe(false);
+  });
+
+  it('rejects wildcard, malformed and credential-bearing origins', () => {
+    const allowed = getGuardianAllowedOrigins(
+      'https://academy.example',
+      '*, null, https://user:pass@evil.test, https://evil.test/path',
+    );
+    expect([...allowed]).toEqual(['https://academy.example']);
+  });
+
+  it('does not enable localhost on a configured production site by default', () => {
+    expect(getGuardianAllowedOrigins('https://academy.example').has('http://localhost:5173')).toBe(
       false,
     );
   });

@@ -110,6 +110,7 @@ describe('Supabase auth callback', () => {
       ),
     ).resolves.toEqual({ status: 'invalid_link' });
   });
+
   it('rejects expired signup tokens without establishing a session', async () => {
     const auth = createAuth();
     auth.verifyOtp.mockResolvedValueOnce({
@@ -117,7 +118,10 @@ describe('Supabase auth callback', () => {
       error: { status: 403, code: 'otp_expired' },
     });
     await expect(
-      processAuthCallback(auth.auth, 'https://example.test/auth/callback?token_hash=expired&type=signup'),
+      processAuthCallback(
+        auth.auth,
+        'https://example.test/auth/callback?token_hash=expired&type=signup',
+      ),
     ).resolves.toEqual({ status: 'invalid_link' });
     expect(auth.setSession).not.toHaveBeenCalled();
   });
