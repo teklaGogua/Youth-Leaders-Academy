@@ -39,3 +39,11 @@ export function getAuthenticatedHomeRoute(): string {
 export function isSafeRedirectPath(path: unknown): path is string {
   return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//');
 }
+
+export function getPasswordResetDestination(
+  role: 'administrator' | 'participant' | null,
+  completed: boolean,
+): '/admin' | '/profile' | '/registration' {
+  if (role === 'administrator') return '/admin';
+  return completed && role === 'participant' ? '/profile' : '/registration';
+}

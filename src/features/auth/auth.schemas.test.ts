@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getAuthenticatedHomeRoute,
+  getPasswordResetDestination,
   isSafeRedirectPath,
   loginSchema,
   passwordResetSchema,
@@ -45,7 +46,7 @@ describe('authentication validation', () => {
   });
 });
 
-import { getGeorgianAuthError } from './auth.errors';
+import { getGeorgianAuthError, SIGNUP_REJECTED_MESSAGE } from './auth.errors';
 
 describe('authentication error messages', () => {
   it('handles HTTP 429 and provider rate-limit errors in Georgian', () => {
@@ -61,12 +62,31 @@ describe('authentication error messages', () => {
   });
 
   it('provides safe and actionable messages', () => {
-    expect(getGeorgianAuthError({ message: 'User already registered' }, 'register')).toContain(
-      'უკვე არსებობს',
+    expect(getGeorgianAuthError({ message: 'User already registered' }, 'register')).toBe(
+      SIGNUP_REJECTED_MESSAGE,
     );
     expect(getGeorgianAuthError({ code: 'invalid_credentials' }, 'login')).toContain('არასწორია');
     expect(getGeorgianAuthError({ message: 'secret technical detail' }, 'register')).not.toContain(
       'secret technical detail',
     );
+  });
+});
+
+describe('password recovery destination', () => {
+  it('routes completed participants to their profile', () => {
+    expect(getPasswordResetDestination('participant', true)).toBe('/profile');
+  });
+
+  it('routes incomplete participants to registration', () => {
+    expect(getPasswordResetDestination('participant', false)).toBe('/registration');
+  });
+
+  it('routes administrators to administration regardless of registration progress', () => {
+    expect(getPasswordResetDestination('administrator', false)).toBe('/admin');
+    expect(getPasswordResetDestination('administrator', true)).toBe('/admin');
+  });
+
+  it('does not assume a participant role when the role is unavailable', () => {
+    expect(getPasswordResetDestination(null, true)).toBe('/registration');
   });
 });

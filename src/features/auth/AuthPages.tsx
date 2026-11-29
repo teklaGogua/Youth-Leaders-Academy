@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { processAuthCallback } from './auth.callback';
 import {
   getAuthenticatedHomeRoute,
+  getPasswordResetDestination,
   loginSchema,
   passwordResetSchema,
   recoverySchema,
@@ -311,7 +312,7 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const { updatePassword, user, loading } = useAuth();
+  const { updatePassword, user, role, loading } = useAuth();
   const navigate = useNavigate();
   const [recoveryVerified, setRecoveryVerified] = useState(false);
   const [ready, setReady] = useState(false);
@@ -363,7 +364,20 @@ export function ResetPasswordPage() {
     try {
       await updatePassword(result.data.password);
       setMessage('პაროლი წარმატებით შეიცვალა.');
-      navigate('/dashboard', { replace: true });
+      if (role === 'administrator') {
+        navigate('/admin', { replace: true });
+        return;
+      }
+      const { data, error: progressError } = supabase
+        ? await supabase
+            .from('participant_registrations')
+            .select('completed_at')
+            .eq('user_id', user.id)
+            .maybeSingle()
+        : { data: null, error: true };
+      navigate(getPasswordResetDestination(role, !progressError && Boolean(data?.completed_at)), {
+        replace: true,
+      });
     } catch (error) {
       setError(getGeorgianAuthError(error, 'password'));
     } finally {
