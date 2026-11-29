@@ -548,11 +548,7 @@ export function RegistrationPage() {
       }
       if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
-      setAccountError(
-        createError instanceof Error
-          ? createError.message
-          : 'ანგარიშის შექმნა ვერ მოხერხდა. სცადეთ ხელახლა.',
-      );
+      setAccountError(getGeorgianAuthError(createError, 'register'));
     } finally {
       setAccountSubmitting(false);
     }
