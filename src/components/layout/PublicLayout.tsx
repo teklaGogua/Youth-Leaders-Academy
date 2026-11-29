@@ -22,7 +22,7 @@ export default function PublicLayout() {
   }
 
   return (
-    <>
+    <div className={styles.layout}>
       <header className={styles.header}>
         <div className={styles.inner}>
           <Link className={styles.brand} to="/" onClick={closeMenu}>
@@ -79,7 +79,7 @@ export default function PublicLayout() {
         </div>
       </header>
 
-      <main>
+      <main className={styles.content}>
         <Outlet />
       </main>
 
@@ -105,6 +105,6 @@ export default function PublicLayout() {
         <span aria-hidden="true" />
         დახმარება
       </button>
-    </>
+    </div>
   );
 }

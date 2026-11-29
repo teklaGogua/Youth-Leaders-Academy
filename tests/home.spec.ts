@@ -157,3 +157,13 @@ test('unknown route shows not found page', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'გვერდი ვერ მოიძებნა' })).toBeVisible();
 });
+
+test('short public pages keep the footer at the bottom of the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto('/competition');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer).toBeVisible();
+  const bounds = await footer.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(Math.abs(bounds!.y + bounds!.height - 1200)).toBeLessThanOrEqual(1);
+});

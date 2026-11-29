@@ -120,7 +120,10 @@ export default function HomePage() {
                   <h3>{competition.title}</h3>
                   <p>{competition.description ?? 'კონკურსის აღწერა დასაზუსტებელია.'}</p>
                   <div className={styles.competitionActions}>
-                    <Link className={styles.secondaryButton} to={'/competition/' + competition.id}>
+                    <Link
+                      className={styles.secondaryButton}
+                      to={'/competition/' + competition.id}
+                    >
                       კონკურსის დეტალები
                     </Link>
                   </div>

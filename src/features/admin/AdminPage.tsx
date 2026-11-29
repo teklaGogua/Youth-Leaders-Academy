@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import type { z } from 'zod';
 import AcademyLogo from '../../components/branding/AcademyLogo';
@@ -491,31 +491,60 @@ function CompetitionEditor({
   const [end, setEnd] = useState(toTbilisiInput(row?.registration_end ?? null));
   const [eventDate, setEventDate] = useState(row?.event_date ?? '');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  async function run(action: string) {
-    if (busy) return;
+  const [error, setError] = useState('');
+  const [savedId, setSavedId] = useState(row?.id);
+  const inFlight = useRef(false);
+
+  async function run(action: 'save' | 'publish' | 'archive') {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    setError(false);
+    setError('');
+    let id = savedId;
     try {
-      const args =
-        action === 'create' || action === 'update'
-          ? {
-              p_action: action,
-              p_id: row?.id,
-              p_title: title.trim(),
-              p_slug: slug.trim(),
-              p_description: description,
-              p_start: toTbilisiTimestamp(start),
-              p_end: toTbilisiTimestamp(end),
-              p_event_date: eventDate || undefined,
-              p_fee: row ? undefined : 0,
-            }
-          : { p_action: action, p_id: row?.id };
-      checked(await adminClient().rpc('admin_manage_competition', args));
+      if (action === 'publish' && (!start || !end || start > end)) {
+        setError('გამოქვეყნებისთვის მიუთითეთ რეგისტრაციის სწორი პერიოდი.');
+        return;
+      }
+      if (action !== 'archive') {
+        const data = checked(
+          await adminClient().rpc('admin_manage_competition', {
+            p_action: id ? 'update' : 'create',
+            p_id: id,
+            p_title: title.trim(),
+            p_slug: slug.trim(),
+            p_description: description,
+            p_start: toTbilisiTimestamp(start),
+            p_end: toTbilisiTimestamp(end),
+            p_event_date: eventDate || undefined,
+            p_fee: id ? undefined : 0,
+          }),
+        );
+        if (!id) {
+          if (!data || typeof data !== 'object' || !('id' in data) || typeof data.id !== 'string') {
+            throw new Error('Missing competition ID');
+          }
+          id = data.id;
+          setSavedId(id);
+        }
+      }
+      if (action !== 'save') {
+        checked(
+          await adminClient().rpc('admin_manage_competition', {
+            p_action: action,
+            p_id: id,
+          }),
+        );
+      }
       onDone();
     } catch {
-      setError(true);
+      setError(
+        action === 'publish' && id
+          ? 'გამოქვეყნება ვერ შესრულდა. მონახაზი შენახულია. გადაამოწმეთ მონაცემები და სცადეთ ხელახლა.'
+          : 'ოპერაცია ვერ შესრულდა. გადაამოწმეთ მონაცემები.',
+      );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -523,13 +552,16 @@ function CompetitionEditor({
     <section className={styles.panel}>
       <div className={styles.heading}>
         <h2>{row ? 'კონკურსის დეტალები' : 'ახალი კონკურსი'}</h2>
-        <button onClick={onClose}>დახურვა</button>
+        <button disabled={busy} onClick={onClose}>
+          დახურვა
+        </button>
       </div>
       <form
         className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          void run(row ? 'update' : 'create');
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          void run(submitter?.getAttribute('value') === 'publish' ? 'publish' : 'save');
         }}
       >
         <fieldset disabled={busy || row?.status === 'archived'}>
@@ -576,15 +608,19 @@ function CompetitionEditor({
             />
           </label>
           <p>ამ ეტაპზე ხელმისაწვდომია მხოლოდ უფასო კონკურსები.</p>
-          <button className={styles.primary}>შენახვა</button>
+          <div className={styles.editorActions}>
+            <button type="submit" className={styles.primary}>
+              {!row || row.status === 'draft' ? 'შეინახე როგორც მონახაზი' : 'შენახვა'}
+            </button>
+            {(!row || row.status === 'draft') && (
+              <button type="submit" value="publish" className={styles.publish}>
+                გამოქვეყნება
+              </button>
+            )}
+          </div>
         </fieldset>
-        {error && <p role="alert">ოპერაცია ვერ შესრულდა. გადაამოწმეთ მონაცემები.</p>}
-        {row?.status === 'draft' && (
-          <button type="button" disabled={busy} onClick={() => void run('publish')}>
-            გამოქვეყნება
-          </button>
-        )}
-        {row && row.status !== 'archived' && (
+        {error && <p role="alert">{error}</p>}
+        {(row || savedId) && row?.status !== 'archived' && (
           <button
             type="button"
             disabled={busy}
