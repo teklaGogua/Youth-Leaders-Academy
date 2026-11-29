@@ -7,7 +7,7 @@ export const supabase =
     ? createClient<Database>(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
         auth: {
           autoRefreshToken: true,
-          // AuthCallbackPage explicitly consumes PKCE codes and implicit-flow tokens once.
+          // Auth pages explicitly consume confirmation and recovery credentials once.
           detectSessionInUrl: false,
           persistSession: true,
         },

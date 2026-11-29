@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import LineIcon from '../../components/ui/LineIcon';
 import Button from '../../components/ui/Button';
@@ -313,7 +313,7 @@ export function ForgotPasswordPage() {
 export function ResetPasswordPage() {
   const { updatePassword, user, loading } = useAuth();
   const navigate = useNavigate();
-  const processedCode = useRef<string | null>(null);
+  const [recoveryVerified, setRecoveryVerified] = useState(false);
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
@@ -325,52 +325,34 @@ export function ResetPasswordPage() {
     let active = true;
 
     async function prepareSession() {
-      if (loading) return;
-
       if (!supabase) {
-        if (active) {
-          setError('სისტემა ჯერ არ არის დაკავშირებული Supabase პროექტთან.');
-          setReady(true);
-        }
+        setError('სისტემა ჯერ არ არის დაკავშირებული Supabase პროექტთან.');
+        setReady(true);
         return;
       }
 
-      const code = new URLSearchParams(window.location.search).get('code');
-
-      if (code) {
-        if (processedCode.current === code) {
-          if (active) setReady(true);
-          return;
-        }
-
-        processedCode.current = code;
-
-        try {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-
-          if (exchangeError) {
-            if (active) setError('აღდგენის ბმული არასწორია ან ვადაგასულია.');
-          } else {
-            window.history.replaceState({}, document.title, window.location.pathname);
-          }
-        } catch {
-          if (active) setError('აღდგენის ბმულის შემოწმება ვერ მოხერხდა.');
-        }
-      } else if (!user) {
-        setError('პაროლის აღდგენის ბმული არ მოიძებნა. მოითხოვეთ ახალი ბმული.');
+      const result = await processAuthCallback(supabase.auth, window.location.href, 'recovery');
+      if (!active) return;
+      if (result.status === 'success') {
+        setRecoveryVerified(true);
+        window.history.replaceState(null, '', window.location.pathname);
+      } else if (result.status === 'invalid_link') {
+        setError('პაროლის აღდგენის ბმული არასწორია ან ვადაგასულია. მოითხოვეთ ახალი ბმული.');
+      } else {
+        setError('აღდგენის ბმულის შემოწმება ვერ მოხერხდა. სცადეთ ხელახლა.');
       }
-
-      if (active) setReady(true);
+      setReady(true);
     }
 
     void prepareSession();
     return () => {
       active = false;
     };
-  }, [loading, user]);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!recoveryVerified || !user || loading || submitting) return;
     setError('');
     const result = passwordResetSchema.safeParse({ password, passwordConfirmation });
     if (!result.success) {
@@ -417,7 +399,11 @@ export function ResetPasswordPage() {
           onChange={setPasswordConfirmation}
           autoComplete="new-password"
         />
-        <button className={styles.submit} type="submit" disabled={!ready || !user || submitting}>
+        <button
+          className={styles.submit}
+          type="submit"
+          disabled={!recoveryVerified || loading || !user || submitting}
+        >
           {submitting ? 'მიმდინარეობს შენახვა…' : 'პაროლის შეცვლა'}
         </button>
       </form>

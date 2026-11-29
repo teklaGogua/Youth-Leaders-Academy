@@ -134,4 +134,40 @@ describe('Supabase auth callback', () => {
     await expect(processAuthCallback(auth.auth, url)).resolves.toEqual({ status: 'success' });
     expect(auth.verifyOtp).toHaveBeenCalledTimes(2);
   });
+  it('establishes a recovery session from the default email link hash', async () => {
+    const auth = createAuth();
+    const url =
+      'https://example.test/reset-password#access_token=recovery-a&refresh_token=recovery-r&type=recovery';
+    await expect(processAuthCallback(auth.auth, url, 'recovery')).resolves.toEqual({
+      status: 'success',
+    });
+    expect(auth.setSession).toHaveBeenCalledWith({
+      access_token: 'recovery-a',
+      refresh_token: 'recovery-r',
+    });
+  });
+
+  it('verifies a recovery token hash in a separate browser', async () => {
+    const auth = createAuth();
+    const url = 'https://example.test/reset-password?token_hash=recover&type=recovery';
+    await expect(processAuthCallback(auth.auth, url, 'recovery')).resolves.toEqual({
+      status: 'success',
+    });
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'recover', type: 'recovery' });
+  });
+
+  it('rejects signup credentials and empty recovery links', async () => {
+    const auth = createAuth();
+    for (const url of [
+      'https://example.test/reset-password',
+      'https://example.test/reset-password?token_hash=signup&type=signup',
+      'https://example.test/reset-password#access_token=a&refresh_token=b&type=signup',
+    ]) {
+      await expect(processAuthCallback(auth.auth, url, 'recovery')).resolves.toEqual({
+        status: 'invalid_link',
+      });
+    }
+    expect(auth.setSession).not.toHaveBeenCalled();
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
 });

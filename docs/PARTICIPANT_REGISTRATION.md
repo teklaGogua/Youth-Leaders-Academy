@@ -78,3 +78,7 @@ The original registration page retains the just-entered credentials only in comp
 ### Guardian email and signup feedback
 
 Signup stays on the form with neutral failure feedback when Supabase rejects signup or returns an obfuscated user with an explicitly empty identities list. Existing users can sign in or recover their password. No new account lookup endpoint is introduced. This UI distinction can reveal confirmed account existence where Supabase returns that response; it is not an anti-enumeration guarantee. Unconfirmed accounts may still enter the confirmation flow according to Supabase Auth behavior. Guardian email must differ from the authenticated participant email, ignoring case and surrounding whitespace. Registration, profile edits and the guardian-send Edge Function enforce this rule. The database guard migration must be applied before claiming database enforcement.
+
+### Password recovery
+
+The reset-password route consumes recovery-only implicit token pairs, PKCE codes, or recovery token hashes using the shared callback processor. A normal signed-in session alone does not unlock the reset form. The existing default Supabase password recovery template remains compatible; no template change is required for implicit links. After successful verification the URL credentials are removed. Reloading the reset page requires a fresh recovery link.

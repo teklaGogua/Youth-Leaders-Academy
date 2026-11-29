@@ -17,32 +17,36 @@ const callbackAttempts = new Map<string, Promise<AuthCallbackResult>>();
 export function processAuthCallback(
   auth: CallbackAuth,
   callbackUrl: string,
+  purpose: 'signup' | 'recovery' = 'signup',
 ): Promise<AuthCallbackResult> {
   const url = new URL(callbackUrl);
   const code = url.searchParams.get('code');
   const tokenHash = url.searchParams.get('token_hash');
-  const otpSignup = tokenHash && url.searchParams.get('type') === 'signup';
+  const otp = tokenHash && url.searchParams.get('type') === purpose;
   const hash = new URLSearchParams(url.hash.slice(1));
   const accessToken = hash.get('access_token');
   const refreshToken = hash.get('refresh_token');
   const type = hash.get('type');
 
-  if (!otpSignup && !code && (!accessToken || !refreshToken || type !== 'signup')) {
+  if (!otp && !code && (!accessToken || !refreshToken || type !== purpose)) {
     return Promise.resolve({ status: 'invalid_link' });
   }
 
-  const key = otpSignup
-    ? 'signup:' + tokenHash
-    : code
-      ? 'pkce:' + code
-      : 'implicit:' + accessToken + ':' + refreshToken;
+  const key =
+    purpose +
+    ':' +
+    (otp
+      ? 'otp:' + tokenHash
+      : code
+        ? 'pkce:' + code
+        : 'implicit:' + accessToken + ':' + refreshToken);
   const existing = callbackAttempts.get(key);
   if (existing) return existing;
 
   const attempt = (async (): Promise<AuthCallbackResult> => {
     try {
-      const { data, error } = otpSignup
-        ? await auth.verifyOtp({ token_hash: tokenHash, type: 'signup' })
+      const { data, error } = otp
+        ? await auth.verifyOtp({ token_hash: tokenHash, type: purpose })
         : code
           ? await auth.exchangeCodeForSession(code)
           : await auth.setSession({
