@@ -7,7 +7,7 @@ import {
   hasValidGuardianDetails,
 } from '../../../supabase/functions/guardian-verification/logic';
 import {
-  getGuardianConfirmationDestination,
+  guardianDecisionRecorded,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
   type SavedGuardianRegistration,
@@ -222,17 +222,27 @@ describe('guardian-verification Edge Function request validation', () => {
   });
 });
 
-describe('guardian confirmation redirect', () => {
-  it('returns to registration after initial consent for an incomplete participant', () => {
-    expect(getGuardianConfirmationDestination(false)).toBe('/registration');
-  });
+describe('guardian decision refresh', () => {
+  const row = {
+    guardian_email: 'parent@example.test',
+    guardian_verified_email: 'parent@example.test',
+    guardian_verified_at: '2026-11-29T12:00:00Z',
+    parental_consent_at: '2026-11-29T12:00:00Z',
+    parental_consent_rejected_at: null,
+  };
 
-  it('returns to the homepage after re-verification for a completed participant', () => {
-    expect(getGuardianConfirmationDestination(true)).toBe('/');
-  });
-
-  it('does not treat arbitrary redirect values as trusted registration state', () => {
-    expect(getGuardianConfirmationDestination('/admin')).toBe('/registration');
-    expect(getGuardianConfirmationDestination(undefined)).toBe('/registration');
+  it('recognizes a new acceptance or rejection, but not an old or mismatched decision', () => {
+    const since = Date.parse('2026-11-29T11:59:00Z');
+    expect(guardianDecisionRecorded(row, since)).toBe(true);
+    expect(
+      guardianDecisionRecorded(
+        { ...row, parental_consent_at: null, parental_consent_rejected_at: row.parental_consent_at },
+        since,
+      ),
+    ).toBe(true);
+    expect(guardianDecisionRecorded(row, Date.parse(row.parental_consent_at))).toBe(false);
+    expect(guardianDecisionRecorded({ ...row, guardian_email: 'other@example.test' }, since)).toBe(
+      false,
+    );
   });
 });

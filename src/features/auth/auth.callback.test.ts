@@ -6,13 +6,15 @@ function createAuth() {
   const session = { access_token: 'issued-access-token' };
   const setSession = vi.fn().mockResolvedValue({ data: { session }, error: null });
   const exchangeCodeForSession = vi.fn().mockResolvedValue({ data: { session }, error: null });
+  const verifyOtp = vi.fn().mockResolvedValue({ data: { session }, error: null });
   return {
-    auth: { setSession, exchangeCodeForSession } as unknown as Pick<
+    auth: { setSession, exchangeCodeForSession, verifyOtp } as unknown as Pick<
       SupabaseClient['auth'],
-      'setSession' | 'exchangeCodeForSession'
+      'setSession' | 'exchangeCodeForSession' | 'verifyOtp'
     >,
     setSession,
     exchangeCodeForSession,
+    verifyOtp,
   };
 }
 
@@ -63,6 +65,15 @@ describe('Supabase auth callback', () => {
     expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
     expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('pkce-code');
     expect(auth.setSession).not.toHaveBeenCalled();
+  });
+
+  it('verifies signup token hashes in a fresh browser without a PKCE verifier', async () => {
+    const auth = createAuth();
+    await expect(
+      processAuthCallback(auth.auth, 'https://example.test/auth/callback?token_hash=signup&type=signup'),
+    ).resolves.toEqual({ status: 'success' });
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'signup', type: 'signup' });
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it('rejects missing, incomplete, and non-signup implicit callback tokens', async () => {

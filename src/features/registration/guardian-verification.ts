@@ -109,8 +109,17 @@ export function getGuardianDocumentVersions(
   };
 }
 
-export function getGuardianConfirmationDestination(
-  registrationCompleted: unknown,
-): '/' | '/registration' {
-  return registrationCompleted === true ? '/' : '/registration';
+export function guardianDecisionRecorded(
+  row: {
+    guardian_email: string | null;
+    guardian_verified_email: string | null;
+    guardian_verified_at: string | null;
+    parental_consent_at: string | null;
+    parental_consent_rejected_at: string | null;
+  },
+  since: number,
+): boolean {
+  if (!row.guardian_verified_at || row.guardian_verified_email !== row.guardian_email) return false;
+  const decision = row.parental_consent_at ?? row.parental_consent_rejected_at;
+  return Boolean(decision && Date.parse(decision) > since);
 }

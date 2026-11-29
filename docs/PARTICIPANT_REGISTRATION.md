@@ -60,3 +60,9 @@ For local development, set the same three secrets with the Supabase CLI after st
 - Replace all three legal placeholders before production registration is enabled.
 - Test invalid, expired, reused, superseded and wrong-email tokens, and consent against outdated document versions.
 - Never run local test migrations or seed data against production.
+
+## Cross-device verification
+
+Signup confirmation can use the existing implicit flow or a one-time signup token hash. For cross-device-safe token-hash confirmation, configure only the Supabase **Confirm signup** email template link as `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup`. Keep the password recovery template unchanged. Apply this configuration only after the new frontend is deployed with owner approval. Do not put passwords or session tokens into application-managed storage. A browser without a valid local session must sign in through the registration continuation link; it cannot inspect another browser's session or query anonymous email status.
+
+Guardian decisions remain on a dedicated confirmation view, independent of participant authentication. The original participant view refreshes the saved registration every five seconds while waiting, for at most 30 minutes, and on focus, visibility and network restoration. Background reads update saved state without replacing unsaved form fields. Final completion and current legal versions remain enforced by the database. Test actual email links in separate browser profiles before release; CI uses synthetic fixtures, not hosted email delivery.

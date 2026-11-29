@@ -16,6 +16,9 @@ import {
 } from '../competition/competition.state';
 import type { CompetitionApplication } from '../competition/competition.types';
 
+import { guardianDecisionRecorded } from './guardian-verification';
+import { useVerificationRefresh } from './verification-refresh';
+
 type Section = 'personal' | 'education' | 'guardian';
 type GuardianProgress = Pick<
   ParticipantRegistration,
@@ -179,6 +182,7 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState<Section | null>(null);
   const [saving, setSaving] = useState(false);
   const [guardianSending, setGuardianSending] = useState(false);
+  const [guardianRequest, setGuardianRequest] = useState<number | null>(null);
   const [guardianCooldownUntil, setGuardianCooldownUntil] = useState(0);
   const [guardianCooldownRemaining, setGuardianCooldownRemaining] = useState(0);
   const [passwordEditing, setPasswordEditing] = useState(false);
@@ -205,18 +209,31 @@ export default function ProfilePage() {
       }
       setLoading(false);
     }
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void load();
-    };
     void load();
-    window.addEventListener('focus', refreshWhenVisible);
-    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       active = false;
-      window.removeEventListener('focus', refreshWhenVisible);
-      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [user?.id]);
+
+  useVerificationRefresh(
+    Boolean(user && row && !loading && !saving && !guardianSending),
+    guardianRequest !== null,
+    String(guardianRequest),
+    async (signal) => {
+      if (!supabase || !user) return true;
+      const { data, error: refreshError } = await supabase
+        .from('participant_registrations')
+        .select('*')
+        .eq('user_id', user.id)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (signal.aborted || refreshError || !data) return false;
+      setRow(data);
+      const decided = guardianDecisionRecorded(data, guardianRequest ?? 0);
+      if (decided && guardianRequest !== null) setGuardianRequest(null);
+      return decided;
+    },
+  );
   function beginEdit(section: Section) {
     setEditing(section);
     setValues(row ? fromRow(row) : empty);
@@ -266,6 +283,7 @@ export default function ProfilePage() {
     setError('');
     setNotice('');
     setGuardianSending(true);
+    const requestedAt = Date.now();
     try {
       const { data, error: sendError } = await supabase.functions.invoke('guardian-verification', {
         body: { action: 'send', participantId: user.id, registrationId: user.id },
@@ -295,6 +313,7 @@ export default function ProfilePage() {
         }
         throw new Error(data?.error ?? 'წერილის გაგზავნა ვერ დადასტურდა. სცადეთ მოგვიანებით.');
       }
+      setGuardianRequest(requestedAt);
       setGuardianCooldownUntil(Date.now() + 60 * 1000);
       setNotice('მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.');
     } catch (sendError) {
@@ -365,6 +384,8 @@ export default function ProfilePage() {
   const completed = Boolean(row?.completed_at);
   const guardianConfirmed = Boolean(
     row?.guardian_verified_at &&
+      !row.guardian_consent_pending_at &&
+      !row.parental_consent_rejected_at &&
       row.guardian_verified_email === row.guardian_email &&
       row.parental_consent_at,
   );
@@ -505,7 +526,9 @@ export default function ProfilePage() {
                       <dd className={guardianConfirmed ? styles.done : styles.pending}>
                         {guardianConfirmed
                           ? 'ელფოსტა და თანხმობა დადასტურებულია'
-                          : 'ხელახალი დადასტურება საჭირო'}
+                          : row.parental_consent_rejected_at
+                            ? 'მეურვემ უარი განაცხადა'
+                            : 'ხელახალი დადასტურება საჭირო'}
                       </dd>
                     </div>
                   )}
