@@ -16,7 +16,11 @@ import {
 } from '../competition/competition.state';
 import type { CompetitionApplication } from '../competition/competition.types';
 
-import { guardianDecisionRecorded } from './guardian-verification';
+import {
+  guardianDecisionRecorded,
+  isSameGuardianEmail,
+  SAME_GUARDIAN_EMAIL_MESSAGE,
+} from './guardian-verification';
 import { useVerificationRefresh } from './verification-refresh';
 
 type Section = 'personal' | 'education' | 'guardian';
@@ -249,6 +253,10 @@ export default function ProfilePage() {
     setError('');
     setNotice('');
     const section = editing;
+    if (section === 'guardian' && isSameGuardianEmail(values.guardianEmail, user?.email)) {
+      setError(SAME_GUARDIAN_EMAIL_MESSAGE);
+      return;
+    }
     const payload = makePayload(section, values);
     if (!payload) {
       setError('შეამოწმეთ შეყვანილი ინფორმაცია და შეავსეთ სწორად.');
@@ -282,6 +290,10 @@ export default function ProfilePage() {
     if (!supabase || !user || guardianSending || guardianCooldownRemaining > 0) return;
     setError('');
     setNotice('');
+    if (isSameGuardianEmail(row?.guardian_email, user.email)) {
+      setError(SAME_GUARDIAN_EMAIL_MESSAGE);
+      return;
+    }
     setGuardianSending(true);
     const requestedAt = Date.now();
     try {

@@ -12,6 +12,7 @@ import type { AppRole } from '../../lib/database.types';
 import { isSupabaseConfigured } from '../../lib/env';
 import { supabase } from '../../lib/supabase';
 import { AuthRevisionGate, isInvalidAuthSessionError, resolveAuthSnapshot } from './auth.lifecycle';
+import { requiresSignupConfirmation } from './auth.signup';
 
 type AuthContextValue = {
   user: User | null;
@@ -137,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         });
         if (error) throw error;
-        return !data.session;
+        return requiresSignupConfirmation(data);
       },
       async signOut() {
         if (!supabase) return;

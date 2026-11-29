@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   getGuardianAllowedOrigins,
   isGuardianAction,
+  isSameGuardianEmail,
   isGuardianDecision,
   isGuardianToken,
   isValidGuardianEmail,
@@ -77,6 +78,13 @@ describe('save guardian before requesting verification', () => {
       participantId: 'participant-user-123',
       registrationId: 'participant-user-123',
     });
+  });
+
+  it('rejects the participant email before saving or sending', async () => {
+    const deps = { ...dependencies(), participantEmail: ' parent@EXAMPLE.test ' };
+    expect((await saveGuardianBeforeVerification(guardian, deps)).status).toBe('invalid');
+    expect(deps.saveGuardian).not.toHaveBeenCalled();
+    expect(deps.requestVerification).not.toHaveBeenCalled();
   });
 
   it('does not save or request verification when guardian details are invalid', async () => {
@@ -279,5 +287,13 @@ describe('guardian verification origin allowlist', () => {
     expect(getGuardianAllowedOrigins('https://academy.example').has('http://localhost:5173')).toBe(
       false,
     );
+  });
+});
+
+describe('distinct guardian email', () => {
+  it('normalizes case and surrounding whitespace but permits different addresses', () => {
+    expect(isSameGuardianEmail(' PARENT@example.test ', 'parent@EXAMPLE.test')).toBe(true);
+    expect(isSameGuardianEmail('parent@example.test', 'student@example.test')).toBe(false);
+    expect(isSameGuardianEmail(null, null)).toBe(false);
   });
 });

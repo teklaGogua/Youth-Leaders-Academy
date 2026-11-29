@@ -52,3 +52,14 @@ export function getGuardianAllowedOrigins(siteUrl?: string, extraOrigins?: strin
   }
   return allowed;
 }
+
+export function isSameGuardianEmail(
+  guardianEmail: string | null | undefined,
+  participantEmail: string | null | undefined,
+): boolean {
+  return Boolean(
+    guardianEmail?.trim() &&
+      participantEmail?.trim() &&
+      guardianEmail.trim().toLowerCase() === participantEmail.trim().toLowerCase(),
+  );
+}

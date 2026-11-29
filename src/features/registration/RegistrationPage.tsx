@@ -18,6 +18,8 @@ import { getGeorgianAuthError } from '../auth/auth.errors';
 import { getNextRegistrationStep } from './registration.progress';
 import {
   guardianDecisionRecorded,
+  SAME_GUARDIAN_EMAIL_MESSAGE,
+  isSameGuardianEmail,
   getGuardianDocumentVersions,
   saveGuardianBeforeVerification,
 } from './guardian-verification';
@@ -350,6 +352,11 @@ export function RegistrationPage() {
       return;
     }
 
+    if (step === 3 && isSameGuardianEmail(form.guardianEmail, user?.email)) {
+      setError(SAME_GUARDIAN_EMAIL_MESSAGE);
+      return;
+    }
+
     let payload: Json;
     if (step === 1) {
       payload = {
@@ -437,6 +444,7 @@ export function RegistrationPage() {
     const requestedAt = Date.now();
     const result = await saveGuardianBeforeVerification(form, {
       participantId: user.id,
+      participantEmail: user.email,
       saveGuardian: async (guardian) => {
         const { error: saveError } = await client.rpc('save_participant_registration_step', {
           p_step: 3,
@@ -516,8 +524,8 @@ export function RegistrationPage() {
       );
       setAccountMessage(
         requiresConfirmation
-          ? 'ანგარიში შეიქმნა. რეგისტრაციის გასაგრძელებლად შეამოწმეთ ელფოსტა და დაადასტურეთ მისამართი. ' +
-              'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება ამ გვერდზეც.'
+          ? 'თუ ამ ელფოსტის დადასტურება საჭიროა, მიიღებთ დადასტურების წერილს. ' +
+              'თუ ანგარიში უკვე გაქვთ, შედით ან აღადგინეთ პაროლი.'
           : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
       if (requiresConfirmation) {
@@ -540,11 +548,7 @@ export function RegistrationPage() {
       }
       if (!requiresConfirmation) navigate('/registration', { replace: true });
     } catch (createError) {
-      setAccountError(
-        createError instanceof Error
-          ? createError.message
-          : 'ანგარიშის შექმნა ვერ მოხერხდა. სცადეთ ხელახლა.',
-      );
+      setAccountError(getGeorgianAuthError(createError, 'register'));
     } finally {
       setAccountSubmitting(false);
     }
@@ -576,37 +580,42 @@ export function RegistrationPage() {
               {accountError}
             </p>
           )}
-          <button
-            type="button"
-            className={styles.secondary}
-            disabled={!configured || !accountEmail.trim() || resending || resendRemaining > 0}
-            onClick={() => void resendAccountConfirmation()}
-          >
-            {resending
-              ? 'იგზავნება…'
-              : resendRemaining > 0
-                ? `ხელახლა გაგზავნა ${resendRemaining} წმ-ში`
-                : 'დადასტურების წერილის ხელახლა გაგზავნა'}
-          </button>
-          <Link className={styles.primary} to="/login?resume=registration">
-            შესვლა და რეგისტრაციის გაგრძელება
-          </Link>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => {
-              try {
-                sessionStorage.removeItem('registration-awaiting-email');
-              } catch {
-                // Storage is optional.
-              }
-              pendingCredentials.current = null;
-              setConfirmationStarted(null);
-              setAwaitingAccount(false);
-            }}
-          >
-            სხვა ანგარიშის შექმნა
-          </button>
+          <div className={styles.confirmationActions}>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={!configured || !accountEmail.trim() || resending || resendRemaining > 0}
+              onClick={() => void resendAccountConfirmation()}
+            >
+              {resending
+                ? 'იგზავნება…'
+                : resendRemaining > 0
+                  ? `ხელახლა გაგზავნა ${resendRemaining} წმ-ში`
+                  : 'დადასტურების წერილის ხელახლა გაგზავნა'}
+            </button>
+            <Link className={styles.primary} to="/login?resume=registration">
+              შესვლა და რეგისტრაციის გაგრძელება
+            </Link>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem('registration-awaiting-email');
+                } catch {
+                  // Storage is optional.
+                }
+                pendingCredentials.current = null;
+                setConfirmationStarted(null);
+                setAwaitingAccount(false);
+              }}
+            >
+              სხვა ანგარიშის შექმნა
+            </button>
+            <Link className={styles.recoveryLink} to="/forgot-password">
+              დაგავიწყდათ პაროლი?
+            </Link>
+          </div>
         </section>
       </main>
     );

@@ -1,3 +1,6 @@
+export const SIGNUP_REJECTED_MESSAGE =
+  'რეგისტრაცია ვერ მოხერხდა. თუ უკვე გაქვთ ანგარიში, სცადეთ შესვლა ან პაროლის აღდგენა.';
+
 export type AuthErrorLike = { status?: number; code?: string; message?: string };
 
 export function getGeorgianAuthError(
@@ -23,11 +26,13 @@ export function getGeorgianAuthError(
 
   if (
     action === 'register' &&
-    (code.includes('user_already') ||
+    (code === 'signup_rejected' ||
+      code.includes('user_already') ||
+      code === 'email_exists' ||
       message.includes('already registered') ||
       message.includes('already exists'))
   ) {
-    return 'ამ ელფოსტით ანგარიში უკვე არსებობს. სცადეთ შესვლა ან პაროლის აღდგენა.';
+    return SIGNUP_REJECTED_MESSAGE;
   }
 
   if (

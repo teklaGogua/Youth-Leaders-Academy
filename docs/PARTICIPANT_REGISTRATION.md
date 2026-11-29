@@ -74,3 +74,11 @@ The Edge Function accepts the exact production origin from `SITE_URL`. To tempor
 ### Automatic participant email confirmation continuation
 
 The original registration page retains the just-entered credentials only in component memory for up to ten minutes and attempts standard password sign-in at most once per 30 seconds while visible. It stops on success, non-retryable authentication errors, timeout or navigation away. No anonymous email-status endpoint is used. After reload or timeout, use the sign-in continuation link. The signup resend action uses Supabase Auth with a 60-second client cooldown; server-side rate limits still apply. The confirmation link independently establishes a session in its opening browser and routes to the saved registration step. Only a non-sensitive waiting-screen flag is stored in sessionStorage.
+
+### Guardian email and signup feedback
+
+Signup stays on the form with neutral failure feedback when Supabase rejects signup or returns an obfuscated user with an explicitly empty identities list. Existing users can sign in or recover their password. No new account lookup endpoint is introduced. This UI distinction can reveal confirmed account existence where Supabase returns that response; it is not an anti-enumeration guarantee. Unconfirmed accounts may still enter the confirmation flow according to Supabase Auth behavior. Guardian email must differ from the authenticated participant email, ignoring case and surrounding whitespace. Registration, profile edits and the guardian-send Edge Function enforce this rule. The database guard migration must be applied before claiming database enforcement.
+
+### Password recovery
+
+The reset-password route consumes recovery-only implicit token pairs, PKCE codes, or recovery token hashes using the shared callback processor. A normal signed-in session alone does not unlock the reset form. The existing default Supabase password recovery template remains compatible; no template change is required for implicit links. After successful verification the URL credentials are removed. Reloading the reset page requires a fresh recovery link.
