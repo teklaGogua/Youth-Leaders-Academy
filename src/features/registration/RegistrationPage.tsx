@@ -712,26 +712,7 @@ export function RegistrationPage() {
                       ? 'მშობელმა/მეურვემ უარი განაცხადა. საჭიროების შემთხვევაში შეგიძლიათ ხელახლა გაუგზავნოთ გადაწყვეტილების ბმული.'
                       : 'მშობლის ელფოსტა დადასტურებულია; საჭიროა მისი მკაფიო თანხმობა ან უარი ელფოსტაზე გაგზავნილი ბმულიდან.'}
                 </p>
-              ) : registration?.step_3_completed_at ? (
-                <button
-                  className={styles.secondary}
-                  type="button"
-                  onClick={() => void refreshRegistration()}
-                  disabled={saving}
-                >
-                  მშობლის ელფოსტის დადასტურების სტატუსის შემოწმება
-                </button>
               ) : null}
-              {registration?.guardian_verified_at && !registration.parental_consent_at && (
-                <button
-                  className={styles.secondary}
-                  type="button"
-                  onClick={() => void refreshRegistration()}
-                  disabled={saving}
-                >
-                  მშობლის გადაწყვეტილების სტატუსის განახლება
-                </button>
-              )}
             </>
           )}
           {step === 4 && (
