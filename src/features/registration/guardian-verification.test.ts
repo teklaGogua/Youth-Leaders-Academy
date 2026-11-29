@@ -236,7 +236,11 @@ describe('guardian decision refresh', () => {
     expect(guardianDecisionRecorded(row, since)).toBe(true);
     expect(
       guardianDecisionRecorded(
-        { ...row, parental_consent_at: null, parental_consent_rejected_at: row.parental_consent_at },
+        {
+          ...row,
+          parental_consent_at: null,
+          parental_consent_rejected_at: row.parental_consent_at,
+        },
         since,
       ),
     ).toBe(true);

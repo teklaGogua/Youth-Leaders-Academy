@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-type CallbackAuth = Pick<SupabaseClient['auth'], 'exchangeCodeForSession' | 'setSession' | 'verifyOtp'>;
+type CallbackAuth = Pick<
+  SupabaseClient['auth'],
+  'exchangeCodeForSession' | 'setSession' | 'verifyOtp'
+>;
 
 export type AuthCallbackResult =
   | { status: 'success' }

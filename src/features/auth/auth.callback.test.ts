@@ -70,7 +70,10 @@ describe('Supabase auth callback', () => {
   it('verifies signup token hashes in a fresh browser without a PKCE verifier', async () => {
     const auth = createAuth();
     await expect(
-      processAuthCallback(auth.auth, 'https://example.test/auth/callback?token_hash=signup&type=signup'),
+      processAuthCallback(
+        auth.auth,
+        'https://example.test/auth/callback?token_hash=signup&type=signup',
+      ),
     ).resolves.toEqual({ status: 'success' });
     expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'signup', type: 'signup' });
     expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
