@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useCompetitionRegistration } from '../features/competition/CompetitionRegistrationProvider';
 import {
-  chooseFeaturedCompetition,
   formatCompetitionDate,
+  publishedCompetitions,
 } from '../features/competition/competition.state';
 import AcademyLogo from '../components/branding/AcademyLogo';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
@@ -65,9 +65,8 @@ const frequentlyAskedQuestions = [
 ];
 
 export default function HomePage() {
-  const { competitions } = useCompetitionRegistration();
-  const competition = chooseFeaturedCompetition(competitions);
-  const detailsPath = competition ? '/competition/' + competition.id : '/competition';
+  const { competitions, loading, loadError, refresh } = useCompetitionRegistration();
+  const published = publishedCompetitions(competitions);
 
   return (
     <>
@@ -82,16 +81,16 @@ export default function HomePage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link className={styles.primaryButton} to={detailsPath + '#registration'}>
+              <Link className={styles.primaryButton} to="/competition#registration">
                 კონკურსზე რეგისტრაცია
               </Link>
-              <Link className={styles.secondaryButton} to={detailsPath}>
+              <Link className={styles.secondaryButton} to="/competition">
                 დეტალურად
               </Link>
             </div>
 
             <p className={styles.disclaimer}>
-              რეგისტრაციის ბოლო ვადა: {formatCompetitionDate(competition?.registration_end ?? null)}
+              აირჩიეთ სასურველი კონკურსი და გაეცანით რეგისტრაციის პირობებს.
             </p>
           </div>
 
@@ -103,37 +102,57 @@ export default function HomePage() {
 
       <section className={styles.featuredCompetition} aria-labelledby="featured-title">
         <div className={styles.sectionInner}>
-          <h2 id="featured-title">მიმდინარე კონკურსი</h2>
+          <h2 id="featured-title">მიმდინარე კონკურსები</h2>
 
-          <article className={styles.competitionCard}>
-            <div className={styles.competitionDescription}>
-              <h3>{competition?.title ?? 'ამჟამად გამოქვეყნებული კონკურსი არ არის'}</h3>
-              <p>
-                {competition?.description ??
-                  'ახალი კონკურსის გამოქვეყნების შემდეგ ინფორმაცია აქ გამოჩნდება.'}
-              </p>
-              <div className={styles.competitionActions}>
-                <Link className={styles.secondaryButton} to={detailsPath}>
-                  კონკურსის დეტალები
-                </Link>
-              </div>{' '}
+          {loading && <p role="status">იტვირთება…</p>}
+          {loadError && (
+            <div role="alert">
+              <p>{loadError}</p>
+              <button type="button" onClick={() => void refresh()}>
+                ხელახლა ცდა
+              </button>
             </div>
-
-            <dl className={styles.competitionFacts}>
-              <div>
-                <dt>რეგისტრაციის ბოლო ვადა</dt>
-                <dd>{formatCompetitionDate(competition?.registration_end ?? null)}</dd>
-              </div>
-              <div>
-                <dt>მონაწილეობის საფასური</dt>
-                <dd>{competition?.fee === 0 ? 'უფასო' : 'დასაზუსტებელია'}</dd>
-              </div>
-              <div>
-                <dt>კონკურსის თარიღი</dt>
-                <dd>{formatCompetitionDate(competition?.event_date ?? null)}</dd>
-              </div>
-            </dl>
-          </article>
+          )}
+          {!loading && !loadError && published.length === 0 && (
+            <p>ამჟამად გამოქვეყნებული კონკურსი არ არის.</p>
+          )}
+          <div className={styles.competitionList}>
+            {published.map((competition) => (
+              <article className={styles.competitionCard} key={competition.id}>
+                <div className={styles.competitionDescription}>
+                  <h3>{competition.title}</h3>
+                  <p>
+                    {competition.description ??
+                      'კონკურსის აღწერა დასაზუსტებელია.'}
+                  </p>
+                  <div className={styles.competitionActions}>
+                    <Link className={styles.secondaryButton} to={detailsPath}>
+                      კონკურსის დეტალები
+                    </Link>
+                  </div>
+                </div>
+    
+                <dl className={styles.competitionFacts}>
+                  <div>
+                    <dt>რეგისტრაციის ბოლო ვადა</dt>
+                    <dd>{formatCompetitionDate(competition.registration_end ?? null)}</dd>
+                  </div>
+                  <div>
+                    <dt>მონაწილეობის საფასური</dt>
+                    <dd>{competition.fee === 0
+                      ? 'უფასო'
+                      : competition.fee === null
+                        ? 'დასაზუსტებელია'
+                        : competition.fee + ' ₾'}</dd>
+                  </div>
+                  <div>
+                    <dt>კონკურსის თარიღი</dt>
+                    <dd>{formatCompetitionDate(competition.event_date ?? null)}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 

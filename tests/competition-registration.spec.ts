@@ -5,9 +5,8 @@ test.describe('competition registration navigation', () => {
     await page.goto('/');
     const competitionSection = page.locator('section[aria-labelledby="featured-title"]');
     const heroSection = page.locator('section').first();
-    await expect(
-      competitionSection.getByRole('link', { name: 'კონკურსის დეტალები' }),
-    ).toBeVisible();
+    await expect(competitionSection.getByRole('heading', { name: 'მიმდინარე კონკურსები' })).toBeVisible();
+    await expect(competitionSection.getByText('ამჟამად გამოქვეყნებული კონკურსი არ არის.')).toBeVisible();
     await expect(competitionSection.getByRole('button')).toHaveCount(0);
     await expect(heroSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' })).toHaveAttribute(
       'href',
@@ -27,7 +26,7 @@ test.describe('competition registration navigation', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/');
-      await expect(page.getByRole('heading', { name: 'მიმდინარე კონკურსი' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'მიმდინარე კონკურსები' })).toBeVisible();
       await expect(page.locator('section[aria-labelledby="featured-title"]')).toBeVisible();
       const hasHorizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
