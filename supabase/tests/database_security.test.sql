@@ -111,9 +111,9 @@ select ok(
 );
 
 select ok(not has_table_privilege('authenticated', 'public.participants', 'INSERT'),
-  'participants have column-level insert rights only');
-select ok(has_column_privilege('authenticated', 'public.participants', 'user_id', 'INSERT'),
-  'participants can only create a row for their own user id, subject to RLS');
+  'participants have no table-level insert rights');
+select ok(not has_column_privilege('authenticated', 'public.participants', 'user_id', 'INSERT'),
+  'participants have no column-level insert rights either');
 
 select * from finish();
 rollback;
