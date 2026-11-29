@@ -84,8 +84,7 @@ function Result({
   if (error)
     return (
       <div className={styles.panel} role="alert">
-        მონაცემების ჩატვირთვა ვერ მოხერხდა.{' '}
-        <button onClick={reload}>ხელახლა ცდა</button>
+        მონაცემების ჩატვირთვა ვერ მოხერხდა. <button onClick={reload}>ხელახლა ცდა</button>
       </div>
     );
   if (data === undefined) return <p role="status">მონაცემები იტვირთება…</p>;
@@ -151,7 +150,13 @@ function Search({ onSearch }: { onSearch: (query: string) => void }) {
         onSearch(value.trim());
       }}
     >
-      <input aria-label="ძიება" placeholder="ძიება…" value={value} maxLength={200} onChange={(event) => setValue(event.target.value)} />
+      <input
+        aria-label="ძიება"
+        placeholder="ძიება…"
+        value={value}
+        maxLength={200}
+        onChange={(event) => setValue(event.target.value)}
+      />
       <button type="submit">ძიება</button>
     </form>
   );
@@ -170,14 +175,16 @@ function Overview() {
       <Result {...result}>
         {stats && (
           <div className={styles.metrics}>
-            {([
-              ['მონაწილეები', stats.participants],
-              ['აქტიური ანგარიშები', stats.active_participants],
-              ['დეაქტივირებული ანგარიშები', stats.deactivated],
-              ['განაცხადები', stats.applications],
-              ['რეგისტრირებული განაცხადები', stats.registered],
-              ['გამოქვეყნებული კონკურსები', stats.published],
-            ] as const).map(([label, value]) => (
+            {(
+              [
+                ['მონაწილეები', stats.participants],
+                ['აქტიური ანგარიშები', stats.active_participants],
+                ['დეაქტივირებული ანგარიშები', stats.deactivated],
+                ['განაცხადები', stats.applications],
+                ['რეგისტრირებული განაცხადები', stats.registered],
+                ['გამოქვეყნებული კონკურსები', stats.published],
+              ] as const
+            ).map(([label, value]) => (
               <article className={styles.panel} key={label}>
                 <p>{label}</p>
                 <strong>{value}</strong>
@@ -220,10 +227,17 @@ function ReasonForm({
     <form className={styles.form} onSubmit={submit}>
       <label>
         მიზეზი
-        <textarea required maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+        <textarea
+          required
+          maxLength={500}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
       </label>
       {error && <p role="alert">ოპერაცია ვერ შესრულდა.</p>}
-      <button className={styles.danger} disabled={busy || !reason.trim()}>{label}</button>
+      <button className={styles.danger} disabled={busy || !reason.trim()}>
+        {label}
+      </button>
     </form>
   );
 }
@@ -233,25 +247,48 @@ function Participants() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const result = useData(
-    async () => participantSchema.array().parse(checked(await adminClient().rpc('admin_search_participants', { p_query: query, p_limit: pageSize, p_offset: page * pageSize }))),
+    async () =>
+      participantSchema.array().parse(
+        checked(
+          await adminClient().rpc('admin_search_participants', {
+            p_query: query,
+            p_limit: pageSize,
+            p_offset: page * pageSize,
+          }),
+        ),
+      ),
     JSON.stringify([query, page]),
   );
   return (
     <>
       <h1>მონაწილეები</h1>
       <section className={styles.panel}>
-        <Search onSearch={(value) => { setQuery(value); setPage(0); setSelected(null); }} />
+        <Search
+          onSearch={(value) => {
+            setQuery(value);
+            setPage(0);
+            setSelected(null);
+          }}
+        />
         <Result {...result}>
           {result.data && (
             <>
               <Table headings={['სახელი და გვარი', 'ელფოსტა', 'სკოლა', 'სტატუსი', 'მოქმედება']}>
                 {result.data.map((row: Participant) => (
                   <tr key={row.user_id}>
-                    <td>{[row.first_name, row.last_name].filter(Boolean).join(' ') || row.full_name || '—'}</td>
+                    <td>
+                      {[row.first_name, row.last_name].filter(Boolean).join(' ') ||
+                        row.full_name ||
+                        '—'}
+                    </td>
                     <td>{row.email ?? '—'}</td>
                     <td>{row.school ?? '—'}</td>
-                    <td><Badge value={row.account_status} /></td>
-                    <td><button onClick={() => setSelected(row.user_id)}>დეტალები</button></td>
+                    <td>
+                      <Badge value={row.account_status} />
+                    </td>
+                    <td>
+                      <button onClick={() => setSelected(row.user_id)}>დეტალები</button>
+                    </td>
                   </tr>
                 ))}
               </Table>
@@ -261,36 +298,101 @@ function Participants() {
           )}
         </Result>
       </section>
-      {selected && <ParticipantDetail key={selected} id={selected} onClose={() => setSelected(null)} onChange={result.reload} />}
+      {selected && (
+        <ParticipantDetail
+          key={selected}
+          id={selected}
+          onClose={() => setSelected(null)}
+          onChange={result.reload}
+        />
+      )}
     </>
   );
 }
 
-function ParticipantDetail({ id, onClose, onChange }: { id: string; onClose: () => void; onChange: () => void }) {
-  const result = useData(async () => detailsSchema.parse(checked(await adminClient().rpc('admin_get_participant_details', { p_user_id: id }))), id);
+function ParticipantDetail({
+  id,
+  onClose,
+  onChange,
+}: {
+  id: string;
+  onClose: () => void;
+  onChange: () => void;
+}) {
+  const result = useData(
+    async () =>
+      detailsSchema.parse(
+        checked(await adminClient().rpc('admin_get_participant_details', { p_user_id: id })),
+      ),
+    id,
+  );
   const detail = result.data;
   return (
     <section className={styles.panel}>
-      <div className={styles.heading}><h2>მონაწილის დეტალები</h2><button onClick={onClose}>დახურვა</button></div>
+      <div className={styles.heading}>
+        <h2>მონაწილის დეტალები</h2>
+        <button onClick={onClose}>დახურვა</button>
+      </div>
       <Result {...result}>
         {detail && (
           <>
             <dl className={styles.details}>
-              <dt>სახელი და გვარი</dt><dd>{detail.profile.full_name ?? '—'}</dd>
-              <dt>ელფოსტა</dt><dd>{detail.profile.email ?? '—'}</dd>
-              <dt>სტატუსი</dt><dd><Badge value={detail.profile.account_status} /></dd>
-              <dt>ასაკი</dt><dd>{detail.registration?.age ?? '—'}</dd>
-              <dt>სკოლა</dt><dd>{detail.registration?.school ?? '—'}</dd>
-              <dt>კლასი</dt><dd>{detail.registration?.grade ?? '—'}</dd>
-              <dt>მასწავლებელი</dt><dd>{detail.registration?.teacher_name ?? '—'}</dd>
-              <dt>ბიოგრაფია</dt><dd>{detail.registration?.biography ?? '—'}</dd>
-              <dt>მეურვე</dt><dd>{detail.registration?.guardian_full_name ?? '—'}</dd>
-              <dt>მეურვის ელფოსტა</dt><dd>{detail.registration?.guardian_email ?? '—'}</dd>
-              <dt>მეურვის ტელეფონი</dt><dd>{detail.registration?.guardian_phone ?? '—'}</dd>
-              <dt>რეგისტრაცია</dt><dd>{formatDate(detail.registration?.completed_at ?? null)}</dd>
-              <dt>მეურვის თანხმობა</dt><dd>{detail.registration?.guardian_consent_pending_at ? 'განახლების მოლოდინში' : detail.registration?.parental_consent_rejected_at ? 'უარყოფილი' : formatDate(detail.registration?.parental_consent_at ?? null)}</dd>
+              <dt>სახელი და გვარი</dt>
+              <dd>{detail.profile.full_name ?? '—'}</dd>
+              <dt>ელფოსტა</dt>
+              <dd>{detail.profile.email ?? '—'}</dd>
+              <dt>სტატუსი</dt>
+              <dd>
+                <Badge value={detail.profile.account_status} />
+              </dd>
+              <dt>ასაკი</dt>
+              <dd>{detail.registration?.age ?? '—'}</dd>
+              <dt>სკოლა</dt>
+              <dd>{detail.registration?.school ?? '—'}</dd>
+              <dt>კლასი</dt>
+              <dd>{detail.registration?.grade ?? '—'}</dd>
+              <dt>მასწავლებელი</dt>
+              <dd>{detail.registration?.teacher_name ?? '—'}</dd>
+              <dt>ბიოგრაფია</dt>
+              <dd>{detail.registration?.biography ?? '—'}</dd>
+              <dt>მეურვე</dt>
+              <dd>{detail.registration?.guardian_full_name ?? '—'}</dd>
+              <dt>მეურვის ელფოსტა</dt>
+              <dd>{detail.registration?.guardian_email ?? '—'}</dd>
+              <dt>მეურვის ტელეფონი</dt>
+              <dd>{detail.registration?.guardian_phone ?? '—'}</dd>
+              <dt>რეგისტრაცია</dt>
+              <dd>{formatDate(detail.registration?.completed_at ?? null)}</dd>
+              <dt>მეურვის თანხმობა</dt>
+              <dd>
+                {detail.registration?.guardian_consent_pending_at
+                  ? 'განახლების მოლოდინში'
+                  : detail.registration?.parental_consent_rejected_at
+                    ? 'უარყოფილი'
+                    : formatDate(detail.registration?.parental_consent_at ?? null)}
+              </dd>
             </dl>
-            <ReasonForm key={detail.profile.account_status} label={detail.profile.account_status === 'active' ? 'ანგარიშის დეაქტივაცია' : 'ანგარიშის გააქტიურება'} execute={async (reason) => checked(await adminClient().rpc('admin_set_account_status', { p_id: id, p_status: detail.profile.account_status === 'active' ? 'deactivated' : 'active', p_reason: reason }))} onDone={() => { result.reload(); onChange(); }} />
+            <ReasonForm
+              key={detail.profile.account_status}
+              label={
+                detail.profile.account_status === 'active'
+                  ? 'ანგარიშის დეაქტივაცია'
+                  : 'ანგარიშის გააქტიურება'
+              }
+              execute={async (reason) =>
+                checked(
+                  await adminClient().rpc('admin_set_account_status', {
+                    p_id: id,
+                    p_status: detail.profile.account_status === 'active' ? 'deactivated' : 'active',
+                    p_reason: reason,
+                  }),
+                )
+              }
+              onDone={() => {
+                result.reload();
+                onChange();
+              }}
+            />
           </>
         )}
       </Result>
@@ -302,23 +404,53 @@ function Competitions() {
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Competition | 'new' | null>(null);
-  const result = useData(async () => {
-    let request = adminClient().from('competitions').select('*').order('created_at', { ascending: false }).order('id').range(page * pageSize, (page + 1) * pageSize - 1);
-    if (query) request = request.ilike('title', '%' + query + '%');
-    return checked(await request) ?? [];
-  }, JSON.stringify([page, query]));
+  const result = useData(
+    async () => {
+      let request = adminClient()
+        .from('competitions')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(page * pageSize, (page + 1) * pageSize - 1);
+      if (query) request = request.ilike('title', '%' + query + '%');
+      return checked(await request) ?? [];
+    },
+    JSON.stringify([page, query]),
+  );
   return (
     <>
-      <div className={styles.heading}><h1>კონკურსების მართვა</h1><button className={styles.primary} onClick={() => setEditing('new')}>+ ახალი კონკურსი</button></div>
+      <div className={styles.heading}>
+        <h1>კონკურსების მართვა</h1>
+        <button className={styles.primary} onClick={() => setEditing('new')}>
+          + ახალი კონკურსი
+        </button>
+      </div>
       <section className={styles.panel}>
-        <Search onSearch={(value) => { setQuery(value); setPage(0); }} />
+        <Search
+          onSearch={(value) => {
+            setQuery(value);
+            setPage(0);
+          }}
+        />
         <Result {...result}>
           {result.data && (
             <>
-              <Table headings={['კონკურსი', 'რეგისტრაციის პერიოდი', 'საფასური', 'სტატუსი', 'მოქმედება']}>
+              <Table
+                headings={['კონკურსი', 'რეგისტრაციის პერიოდი', 'საფასური', 'სტატუსი', 'მოქმედება']}
+              >
                 {result.data.map((row) => (
                   <tr key={row.id}>
-                    <td>{row.title}</td><td>{formatDate(row.registration_start)} – {formatDate(row.registration_end)}</td><td>{row.fee === 0 ? 'უფასო' : row.fee === null ? '—' : row.fee + ' ₾'}</td><td><Badge value={row.status} /></td><td><button onClick={() => setEditing(row)}>დეტალები</button></td>
+                    <td>{row.title}</td>
+                    <td>
+                      {formatDate(row.registration_start)} – {formatDate(row.registration_end)}
+                    </td>
+                    <td>{row.fee === 0 ? 'უფასო' : row.fee === null ? '—' : row.fee + ' ₾'}</td>
+                    <td>
+                      <Badge value={row.status} />
+                    </td>
+                    <td>
+                      <button onClick={() => setEditing(row)}>დეტალები</button>
+                    </td>
                   </tr>
                 ))}
               </Table>
@@ -328,12 +460,30 @@ function Competitions() {
           )}
         </Result>
       </section>
-      {editing && <CompetitionEditor key={editing === 'new' ? 'new' : editing.id} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); result.reload(); }} />}
+      {editing && (
+        <CompetitionEditor
+          key={editing === 'new' ? 'new' : editing.id}
+          row={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            result.reload();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function CompetitionEditor({ row, onClose, onDone }: { row: Competition | null; onClose: () => void; onDone: () => void }) {
+function CompetitionEditor({
+  row,
+  onClose,
+  onDone,
+}: {
+  row: Competition | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [title, setTitle] = useState(row?.title ?? '');
   const [slug, setSlug] = useState(row?.slug ?? '');
   const [description, setDescription] = useState(row?.description ?? '');
@@ -347,9 +497,20 @@ function CompetitionEditor({ row, onClose, onDone }: { row: Competition | null; 
     setBusy(true);
     setError(false);
     try {
-      const args = action === 'create' || action === 'update'
-        ? { p_action: action, p_id: row?.id, p_title: title.trim(), p_slug: slug.trim(), p_description: description, p_start: toTbilisiTimestamp(start), p_end: toTbilisiTimestamp(end), p_event_date: eventDate || undefined, p_fee: row ? undefined : 0 }
-        : { p_action: action, p_id: row?.id };
+      const args =
+        action === 'create' || action === 'update'
+          ? {
+              p_action: action,
+              p_id: row?.id,
+              p_title: title.trim(),
+              p_slug: slug.trim(),
+              p_description: description,
+              p_start: toTbilisiTimestamp(start),
+              p_end: toTbilisiTimestamp(end),
+              p_event_date: eventDate || undefined,
+              p_fee: row ? undefined : 0,
+            }
+          : { p_action: action, p_id: row?.id };
       checked(await adminClient().rpc('admin_manage_competition', args));
       onDone();
     } catch {
@@ -360,21 +521,80 @@ function CompetitionEditor({ row, onClose, onDone }: { row: Competition | null; 
   }
   return (
     <section className={styles.panel}>
-      <div className={styles.heading}><h2>{row ? 'კონკურსის დეტალები' : 'ახალი კონკურსი'}</h2><button onClick={onClose}>დახურვა</button></div>
-      <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void run(row ? 'update' : 'create'); }}>
+      <div className={styles.heading}>
+        <h2>{row ? 'კონკურსის დეტალები' : 'ახალი კონკურსი'}</h2>
+        <button onClick={onClose}>დახურვა</button>
+      </div>
+      <form
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(row ? 'update' : 'create');
+        }}
+      >
         <fieldset disabled={busy || row?.status === 'archived'}>
-          <label>სათაური<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-          <label>ბმულის სახელი (slug)<input required value={slug} onChange={(event) => setSlug(event.target.value)} /></label>
-          <label>აღწერა<textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-          <label>რეგისტრაციის დასაწყისი (თბილისის დრო)<input type="datetime-local" required={Boolean(row?.registration_start)} value={start} onChange={(event) => setStart(event.target.value)} /></label>
-          <label>რეგისტრაციის დასასრული (თბილისის დრო)<input type="datetime-local" required={Boolean(row?.registration_end)} value={end} onChange={(event) => setEnd(event.target.value)} /></label>
-          <label>ღონისძიების თარიღი<input type="date" required={Boolean(row?.event_date)} value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
+          <label>
+            სათაური
+            <input required value={title} onChange={(event) => setTitle(event.target.value)} />
+          </label>
+          <label>
+            ბმულის სახელი (slug)
+            <input required value={slug} onChange={(event) => setSlug(event.target.value)} />
+          </label>
+          <label>
+            აღწერა
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </label>
+          <label>
+            რეგისტრაციის დასაწყისი (თბილისის დრო)
+            <input
+              type="datetime-local"
+              required={Boolean(row?.registration_start)}
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+            />
+          </label>
+          <label>
+            რეგისტრაციის დასასრული (თბილისის დრო)
+            <input
+              type="datetime-local"
+              required={Boolean(row?.registration_end)}
+              value={end}
+              onChange={(event) => setEnd(event.target.value)}
+            />
+          </label>
+          <label>
+            ღონისძიების თარიღი
+            <input
+              type="date"
+              required={Boolean(row?.event_date)}
+              value={eventDate}
+              onChange={(event) => setEventDate(event.target.value)}
+            />
+          </label>
           <p>ამ ეტაპზე ხელმისაწვდომია მხოლოდ უფასო კონკურსები.</p>
           <button className={styles.primary}>შენახვა</button>
         </fieldset>
         {error && <p role="alert">ოპერაცია ვერ შესრულდა. გადაამოწმეთ მონაცემები.</p>}
-        {row?.status === 'draft' && <button type="button" disabled={busy} onClick={() => void run('publish')}>გამოქვეყნება</button>}
-        {row && row.status !== 'archived' && <button type="button" disabled={busy} onClick={() => { if (window.confirm('გსურთ კონკურსის დაარქივება?')) void run('archive'); }}>დაარქივება</button>}
+        {row?.status === 'draft' && (
+          <button type="button" disabled={busy} onClick={() => void run('publish')}>
+            გამოქვეყნება
+          </button>
+        )}
+        {row && row.status !== 'archived' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm('გსურთ კონკურსის დაარქივება?')) void run('archive');
+            }}
+          >
+            დაარქივება
+          </button>
+        )}
       </form>
     </section>
   );
@@ -385,17 +605,70 @@ function Applications() {
   const [status, setStatus] = useState<ApplicationStatus | ''>('');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Application | null>(null);
-  const result = useData(async () => applicationSchema.array().parse(checked(await adminClient().rpc('admin_list_applications', { p_query: query, p_status: status || undefined, p_limit: pageSize, p_offset: page * pageSize }))), JSON.stringify([query, status, page]));
+  const result = useData(
+    async () =>
+      applicationSchema.array().parse(
+        checked(
+          await adminClient().rpc('admin_list_applications', {
+            p_query: query,
+            p_status: status || undefined,
+            p_limit: pageSize,
+            p_offset: page * pageSize,
+          }),
+        ),
+      ),
+    JSON.stringify([query, status, page]),
+  );
   return (
     <>
       <h1>განაცხადების სია</h1>
       <section className={styles.panel}>
-        <div className={styles.toolbar}><Search onSearch={(value) => { setQuery(value); setPage(0); }} /><label>სტატუსი <select value={status} onChange={(event) => { setStatus(event.target.value as ApplicationStatus | ''); setPage(0); }}><option value="">ყველა</option>{(['registered', 'cancelled', 'pending', 'approved', 'rejected'] as const).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label></div>
+        <div className={styles.toolbar}>
+          <Search
+            onSearch={(value) => {
+              setQuery(value);
+              setPage(0);
+            }}
+          />
+          <label>
+            სტატუსი{' '}
+            <select
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as ApplicationStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">ყველა</option>
+              {(['registered', 'cancelled', 'pending', 'approved', 'rejected'] as const).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {statusLabels[value]}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        </div>
         <Result {...result}>
           {result.data && (
             <>
               <Table headings={['მონაწილე', 'კონკურსი', 'თარიღი', 'სტატუსი', 'მოქმედება']}>
-                {result.data.map((row) => <tr key={row.id}><td>{row.participant_name}</td><td>{row.competition_title}</td><td>{formatDate(row.created_at)}</td><td><Badge value={row.status} /></td><td>{row.status === 'registered' && <button onClick={() => setSelected(row)}>გაუქმება</button>}</td></tr>)}
+                {result.data.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.participant_name}</td>
+                    <td>{row.competition_title}</td>
+                    <td>{formatDate(row.created_at)}</td>
+                    <td>
+                      <Badge value={row.status} />
+                    </td>
+                    <td>
+                      {row.status === 'registered' && (
+                        <button onClick={() => setSelected(row)}>გაუქმება</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </Table>
               {!result.data.length && <p>განაცხადები ვერ მოიძებნა.</p>}
               <Pager page={page} count={result.data.length} setPage={setPage} />
@@ -403,14 +676,51 @@ function Applications() {
           )}
         </Result>
       </section>
-      {selected && <section className={styles.panel}><div className={styles.heading}><h2>განაცხადის გაუქმება</h2><button onClick={() => setSelected(null)}>დახურვა</button></div><p>{selected.participant_name} — {selected.competition_title}</p><ReasonForm key={selected.id} label="გაუქმების დადასტურება" execute={async (reason) => checked(await adminClient().rpc('admin_cancel_application', { p_id: selected.id, p_reason: reason }))} onDone={() => { setSelected(null); result.reload(); }} /></section>}
+      {selected && (
+        <section className={styles.panel}>
+          <div className={styles.heading}>
+            <h2>განაცხადის გაუქმება</h2>
+            <button onClick={() => setSelected(null)}>დახურვა</button>
+          </div>
+          <p>
+            {selected.participant_name} — {selected.competition_title}
+          </p>
+          <ReasonForm
+            key={selected.id}
+            label="გაუქმების დადასტურება"
+            execute={async (reason) =>
+              checked(
+                await adminClient().rpc('admin_cancel_application', {
+                  p_id: selected.id,
+                  p_reason: reason,
+                }),
+              )
+            }
+            onDone={() => {
+              setSelected(null);
+              result.reload();
+            }}
+          />
+        </section>
+      )}
     </>
   );
 }
 
 function Activity() {
   const [page, setPage] = useState(0);
-  const result = useData(async () => checked(await adminClient().from('audit_logs').select('*').order('created_at', { ascending: false }).order('id').range(page * pageSize, (page + 1) * pageSize - 1)) ?? [], String(page));
+  const result = useData(
+    async () =>
+      checked(
+        await adminClient()
+          .from('audit_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(page * pageSize, (page + 1) * pageSize - 1),
+      ) ?? [],
+    String(page),
+  );
   return (
     <>
       <h1>აქტივობის ისტორია</h1>
@@ -419,7 +729,14 @@ function Activity() {
           {result.data && (
             <>
               <Table headings={['თარიღი', 'მოქმედება', 'ობიექტი', 'მიზეზი']}>
-                {result.data.map((row) => <tr key={row.id}><td>{formatDate(row.created_at)}</td><td>{row.action}</td><td>{row.entity_table}</td><td>{row.reason ?? '—'}</td></tr>)}
+                {result.data.map((row) => (
+                  <tr key={row.id}>
+                    <td>{formatDate(row.created_at)}</td>
+                    <td>{row.action}</td>
+                    <td>{row.entity_table}</td>
+                    <td>{row.reason ?? '—'}</td>
+                  </tr>
+                ))}
               </Table>
               {!result.data.length && <p>აქტივობა არ მოიძებნა.</p>}
               <Pager page={page} count={result.data.length} setPage={setPage} />
@@ -438,11 +755,31 @@ export default function AdminPage() {
   return (
     <div className={styles.layout}>
       <aside className={styles.sidebar}>
-        <div className={styles.brand}><AcademyLogo /><strong>ადმინისტრირება</strong></div>
+        <div className={styles.brand}>
+          <AcademyLogo />
+          <strong>ადმინისტრირება</strong>
+        </div>
         <nav aria-label="ადმინისტრირების ნავიგაცია">
-          {navigation.map((item) => <NavLink key={item.path} to={item.path} end={item.path === '/admin'}><LineIcon name={item.icon} /><span>{item.label}</span></NavLink>)}
+          {navigation.map((item) => (
+            <NavLink key={item.path} to={item.path} end={item.path === '/admin'}>
+              <LineIcon name={item.icon} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
-        <div className={styles.footer}><Link to="/">ვებგვერდზე დაბრუნება</Link><button onClick={() => { void signOut().then(() => navigate('/login')).catch(() => setError(true)); }}>გასვლა</button>{error && <p role="alert">გასვლა ვერ მოხერხდა.</p>}</div>
+        <div className={styles.footer}>
+          <Link to="/">ვებგვერდზე დაბრუნება</Link>
+          <button
+            onClick={() => {
+              void signOut()
+                .then(() => navigate('/login'))
+                .catch(() => setError(true));
+            }}
+          >
+            გასვლა
+          </button>
+          {error && <p role="alert">გასვლა ვერ მოხერხდა.</p>}
+        </div>
       </aside>
       <main className={styles.main}>
         <Routes>

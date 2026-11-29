@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applicationSchema, participantSchema, toTbilisiInput, toTbilisiTimestamp } from './adminApi';
+import {
+  applicationSchema,
+  participantSchema,
+  toTbilisiInput,
+  toTbilisiTimestamp,
+} from './adminApi';
 
 describe('administrator data contracts', () => {
   it('accepts incomplete participant accounts', () => {

@@ -204,7 +204,12 @@ export type Database = {
       };
       admin_get_participant_details: { Args: { p_user_id: string }; Returns: Json };
       admin_list_applications: {
-        Args: { p_query?: string; p_status?: ApplicationStatus; p_limit?: number; p_offset?: number };
+        Args: {
+          p_query?: string;
+          p_status?: ApplicationStatus;
+          p_limit?: number;
+          p_offset?: number;
+        };
         Returns: Json;
       };
       admin_manage_competition: {
