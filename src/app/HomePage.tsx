@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useCompetitionRegistration } from '../features/competition/CompetitionRegistrationProvider';
-import {
-  formatCompetitionDate,
-  publishedCompetitions,
-} from '../features/competition/competition.state';
+import { formatCompetitionDate, publishedCompetitions } from '../features/competition/competition.state';
 import AcademyLogo from '../components/branding/AcademyLogo';
 import LineIcon, { type IconName } from '../components/ui/LineIcon';
 import styles from './HomePage.module.scss';
@@ -121,17 +118,14 @@ export default function HomePage() {
               <article className={styles.competitionCard} key={competition.id}>
                 <div className={styles.competitionDescription}>
                   <h3>{competition.title}</h3>
-                  <p>
-                    {competition.description ??
-                      'კონკურსის აღწერა დასაზუსტებელია.'}
-                  </p>
+                  <p>{competition.description ?? 'კონკურსის აღწერა დასაზუსტებელია.'}</p>
                   <div className={styles.competitionActions}>
-                    <Link className={styles.secondaryButton} to={detailsPath}>
+                    <Link className={styles.secondaryButton} to={'/competition/' + competition.id}>
                       კონკურსის დეტალები
                     </Link>
                   </div>
                 </div>
-    
+
                 <dl className={styles.competitionFacts}>
                   <div>
                     <dt>რეგისტრაციის ბოლო ვადა</dt>
@@ -139,11 +133,13 @@ export default function HomePage() {
                   </div>
                   <div>
                     <dt>მონაწილეობის საფასური</dt>
-                    <dd>{competition.fee === 0
-                      ? 'უფასო'
-                      : competition.fee === null
-                        ? 'დასაზუსტებელია'
-                        : competition.fee + ' ₾'}</dd>
+                    <dd>
+                      {competition.fee === 0
+                        ? 'უფასო'
+                        : competition.fee === null
+                          ? 'დასაზუსტებელია'
+                          : competition.fee + ' ₾'}
+                    </dd>
                   </div>
                   <div>
                     <dt>კონკურსის თარიღი</dt>

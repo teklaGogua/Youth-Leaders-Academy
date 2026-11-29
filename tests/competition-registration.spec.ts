@@ -5,8 +5,12 @@ test.describe('competition registration navigation', () => {
     await page.goto('/');
     const competitionSection = page.locator('section[aria-labelledby="featured-title"]');
     const heroSection = page.locator('section').first();
-    await expect(competitionSection.getByRole('heading', { name: 'მიმდინარე კონკურსები' })).toBeVisible();
-    await expect(competitionSection.getByText('ამჟამად გამოქვეყნებული კონკურსი არ არის.')).toBeVisible();
+    await expect(
+      competitionSection.getByRole('heading', { name: 'მიმდინარე კონკურსები' }),
+    ).toBeVisible();
+    await expect(
+      competitionSection.getByText('ამჟამად გამოქვეყნებული კონკურსი არ არის.'),
+    ).toBeVisible();
     await expect(competitionSection.getByRole('button')).toHaveCount(0);
     await expect(heroSection.getByRole('link', { name: 'კონკურსზე რეგისტრაცია' })).toHaveAttribute(
       'href',
