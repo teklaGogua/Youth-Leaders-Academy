@@ -20,6 +20,11 @@ as $$ select exists(select 1 from public.profiles where id=(select auth.uid())
 revoke all on function public.is_administrator() from public;
 grant execute on function public.is_administrator() to anon,authenticated;
 
+-- Preserve administrator read access to applications while write privileges stay revoked.
+drop policy if exists applications_admin_select on public.applications;
+create policy applications_admin_select on public.applications
+ for select to authenticated using ((select public.is_administrator()));
+
 -- Reconcile participant insert policy and block all application browser writes.
 drop policy if exists applications_participant_insert_with_guardian_consent on public.applications;
 drop policy if exists applications_admin_manage on public.applications;
