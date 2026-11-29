@@ -4,12 +4,12 @@ import PublicLayout from '../components/layout/PublicLayout';
 import { AboutPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
-  AdminPage,
   AuthCallbackPage,
   ForgotPasswordPage,
   LoginPage,
   ResetPasswordPage,
 } from '../features/auth/AuthPages';
+import AdminPage from '../features/admin/AdminPage';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
 import { CompetitionRegistrationProvider } from '../features/competition/CompetitionRegistrationProvider';
 import DashboardPage from '../features/registration/DashboardPage';
@@ -58,7 +58,7 @@ export default function App() {
           }
         />
         <Route
-          path="/admin"
+          path="/admin/*"
           element={
             <ProtectedRoute requiredRole="administrator">
               <AdminPage />

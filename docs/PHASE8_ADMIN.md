@@ -38,3 +38,7 @@ The old Phase 7 document's reference to migration 013 restoring authenticated pa
 ## Verification
 
 Use the pgTAP regression file in CI. Manual hosted application is owner-controlled after review of each SQL file. No migration or deployment is applied automatically to the hosted project.
+
+## Release sequence
+
+Keep the existing draft PR until both CI jobs pass on its final commit. Back up the hosted database before applying the four Phase 8 migrations in order in SQL Editor. Do not replay older migrations or repair migration history automatically. After SQL, deploy the updated guardian-verification Edge Function from the same commit, preserving its Brevo secrets and public verification configuration. Then merge only with owner approval and verify Netlify deployment. Use synthetic accounts to test administrator access, participant denial, competition creation/publication, cancellation, audit reasons, deactivation, stale sessions and reactivation. Never test with real minors' information. Cross-device verification UX is a separate follow-up.

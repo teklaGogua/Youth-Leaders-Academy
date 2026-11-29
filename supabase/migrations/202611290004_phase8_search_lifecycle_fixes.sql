@@ -9,7 +9,7 @@ begin
  then raise exception 'Invalid pagination' using errcode='22023'; end if;
  select coalesce(jsonb_agg(to_jsonb(q) order by q.updated_at desc nulls last,q.user_id),'[]'::jsonb)
  into v_rows from (
-  select pr.id as user_id,p.first_name,p.last_name,p.age,p.school,p.grade,pr.full_name,u.email,pr.updated_at
+  select pr.id as user_id,p.first_name,p.last_name,p.age,p.school,p.grade,pr.full_name,u.email,pr.updated_at,pr.account_status
   from public.profiles pr join auth.users u on u.id=pr.id
   left join public.participants p on p.user_id=pr.id
   where pr.role='participant'::public.app_role and
@@ -74,3 +74,39 @@ end;$$;
 
 -- Keep FAQ management grants intact; existing RLS policies authorize writes.
 grant select,insert,update,delete on public.faq_entries to authenticated;
+
+-- Paginated application list; only the administrator receives names and competition titles.
+create or replace function public.admin_list_applications(
+  p_query text default null, p_status public.application_status default null,
+  p_limit integer default 25, p_offset integer default 0
+)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_administrator() then
+    raise exception 'Administrator required' using errcode = '42501';
+  end if;
+  if p_limit is null or p_offset is null or p_limit not between 1 and 100 or p_offset < 0 then
+    raise exception 'Invalid pagination' using errcode = '22023';
+  end if;
+  return coalesce((
+    select jsonb_agg(to_jsonb(q) order by q.created_at desc, q.id)
+    from (
+      select a.id, a.status, a.created_at, a.last_registered_at, a.cancelled_at,
+        concat_ws(' ', p.first_name, p.last_name) as participant_name,
+        c.title as competition_title
+      from public.applications a
+      join public.participants p on p.id = a.participant_id
+      join public.competitions c on c.id = a.competition_id
+      where (p_status is null or a.status = p_status)
+        and (p_query is null or concat_ws(' ', p.first_name, p.last_name, c.title)
+          ilike '%' || btrim(p_query) || '%')
+      order by a.created_at desc, a.id limit p_limit offset p_offset
+    ) q
+  ), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.admin_list_applications(text,public.application_status,integer,integer)
+from public, anon, authenticated, service_role;
+grant execute on function public.admin_list_applications(text,public.application_status,integer,integer)
+to authenticated;
