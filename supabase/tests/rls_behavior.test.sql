@@ -122,9 +122,12 @@ select throws_ok(
   'participants cannot change participant record ownership'
 );
 
-update public.participants
-set first_name = 'Nino Updated'
-where user_id = '33333333-3333-4333-8333-333333333333';
+select throws_ok(
+  $update public.participants set first_name = 'Nino Updated'
+    where user_id = '33333333-3333-4333-8333-333333333333'$,
+  '42501', null,
+  'participant direct profile updates are denied and must use the profile workflow'
+);
 
 update public.applications
 set status = 'approved'
