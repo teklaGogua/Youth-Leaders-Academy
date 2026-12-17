@@ -3,6 +3,26 @@ export const SIGNUP_REJECTED_MESSAGE =
 
 export type AuthErrorLike = { status?: number; code?: string; message?: string };
 
+export function isSignupRejectedError(error: unknown): boolean {
+  const candidate = (error && typeof error === 'object' ? error : {}) as AuthErrorLike;
+  const message = (candidate.message ?? '').toLowerCase();
+  const code = (candidate.code ?? '').toLowerCase();
+  return (
+    code === 'signup_rejected' ||
+    code.includes('user_already') ||
+    code === 'email_exists' ||
+    message.includes('already registered') ||
+    message.includes('already exists')
+  );
+}
+
+export function isEmailNotConfirmedError(error: unknown): boolean {
+  const candidate = (error && typeof error === 'object' ? error : {}) as AuthErrorLike;
+  const message = (candidate.message ?? '').toLowerCase();
+  const code = (candidate.code ?? '').toLowerCase();
+  return code === 'email_not_confirmed' || message.includes('email not confirmed');
+}
+
 export function getGeorgianAuthError(
   error: unknown,
   action: 'register' | 'login' | 'recovery' | 'password',
@@ -24,15 +44,12 @@ export function getGeorgianAuthError(
       : 'ძალიან ბევრი მცდელობაა. ცოტა ხნით დაელოდეთ და სცადეთ ხელახლა.';
   }
 
-  if (
-    action === 'register' &&
-    (code === 'signup_rejected' ||
-      code.includes('user_already') ||
-      code === 'email_exists' ||
-      message.includes('already registered') ||
-      message.includes('already exists'))
-  ) {
+  if (action === 'register' && isSignupRejectedError(error)) {
     return SIGNUP_REJECTED_MESSAGE;
+  }
+
+  if (action === 'login' && isEmailNotConfirmedError(error)) {
+    return 'თქვენი ელფოსტა ჯერ არ არის დადასტურებული. შეამოწმეთ ელფოსტა ან ხელახლა გააგზავნეთ დადასტურების ბმული.';
   }
 
   if (

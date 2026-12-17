@@ -83,47 +83,16 @@ describe('profile RPC response validation', () => {
 });
 
 describe('guardian re-verification profile navigation', () => {
-  const registration = {
-    completed_at: null,
-    step_1_completed_at: '2026-11-28T08:00:00Z',
-    step_2_completed_at: '2026-11-28T08:30:00Z',
-    step_3_completed_at: '2026-11-28T10:00:00Z',
-    step_4_completed_at: null,
-    guardian_full_name: 'Nino Gogua',
-    guardian_phone: '+995 555 123456',
-    guardian_verified_at: null,
-    guardian_verified_email: null,
-    guardian_email: 'parent@example.com',
-    parental_consent_at: null,
-    terms_accepted_at: '2026-11-28T09:00:00Z',
-    privacy_accepted_at: '2026-11-28T09:05:00Z',
-  };
-
-  it('identifies guardian verification and consent as the only outstanding stage', () => {
-    expect(isGuardianReverificationPending(registration)).toBe(true);
+  it('does not require guardian re-verification now that parental email confirmation is removed', () => {
+    expect(isGuardianReverificationPending()).toBe(false);
   });
 
   it('does not show guardian re-verification after renewed consent and completion', () => {
-    expect(
-      isGuardianReverificationPending({
-        ...registration,
-        completed_at: '2026-11-28T11:00:00Z',
-        guardian_verified_at: '2026-11-28T10:30:00Z',
-        guardian_verified_email: 'parent@example.com',
-        parental_consent_at: '2026-11-28T10:45:00Z',
-      }),
-    ).toBe(false);
+    expect(isGuardianReverificationPending()).toBe(false);
   });
 
   it('keeps genuinely incomplete registrations on the generic continuation path', () => {
-    expect(
-      isGuardianReverificationPending({
-        ...registration,
-        guardian_full_name: null,
-        guardian_phone: null,
-        guardian_email: null,
-      }),
-    ).toBe(false);
+    expect(isGuardianReverificationPending()).toBe(false);
   });
 });
 
@@ -179,7 +148,7 @@ describe('rendered participant profile', () => {
     vi.clearAllMocks();
   });
 
-  it('sends the guardian email directly from the guardian card without opening registration', async () => {
+  it('renders completed guardian contact details without re-verification prompts', async () => {
     await act(async () => {
       root.render(
         <MemoryRouter>
@@ -188,44 +157,9 @@ describe('rendered participant profile', () => {
       );
     });
 
-    const action = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('ხელახალი დადასტურება'),
-    );
-    expect(action?.closest('section')?.textContent).toContain('მშობელი / მეურვე');
-
-    await act(async () => {
-      action?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(mocks.invoke).toHaveBeenCalledWith('guardian-verification', {
-      body: {
-        action: 'send',
-        participantId: 'participant-id',
-        registrationId: 'participant-id',
-      },
-    });
-    expect(container.querySelector('a[href="/registration"]')).toBeNull();
-    expect(container.textContent).toContain(
-      'მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.',
-    );
-  });
-
-  it('shows the dedicated re-verification action and hides generic continuation for the hosted DB state', async () => {
-    await act(async () => {
-      root.render(
-        <MemoryRouter>
-          <ProfilePage />
-        </MemoryRouter>,
-      );
-    });
-
-    expect(container.textContent).toContain(
-      'მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.',
-    );
-    const action = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('ხელახალი დადასტურება'),
-    );
-    expect(action?.textContent).toContain('ხელახალი დადასტურება');
+    expect(container.textContent).toContain('მშობელი / მეურვე');
+    expect(container.textContent).toContain('Nino Gogua');
+    expect(container.textContent).not.toContain('ხელახალი დადასტურება');
     expect(container.querySelector('a[href="/registration"]')).toBeNull();
     expect(container.textContent).toContain('რეგისტრაცია დასრულებულია');
     expect(container.textContent).not.toContain('რეგისტრაციის გაგრძელება');

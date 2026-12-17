@@ -3,12 +3,6 @@ import AcademyLogo from '../../components/branding/AcademyLogo';
 import LineIcon from '../../components/ui/LineIcon';
 import styles from './AuthLayout.module.scss';
 
-const benefits = [
-  'რეგისტრაცია რამდენიმე წუთში',
-  'განაცხადის სტატუსი რეალურ დროში',
-  'ჩატბოტი — პასუხი კითხვებზე',
-];
-
 export default function AuthLayout() {
   return (
     <main className={styles.page}>
@@ -22,14 +16,6 @@ export default function AuthLayout() {
           <p className={styles.intro}>
             შექმენი ანგარიში, გაგზავნე განაცხადი და თვალი ადევნე სტატუსს ერთ სივრცეში.
           </p>
-          <ul className={styles.benefits}>
-            {benefits.map((benefit) => (
-              <li key={benefit}>
-                <LineIcon name="check-circle" size={20} />
-                {benefit}
-              </li>
-            ))}
-          </ul>
         </div>
         <div className={styles.photoPlaceholder}>
           <LineIcon name="camera" size={32} />

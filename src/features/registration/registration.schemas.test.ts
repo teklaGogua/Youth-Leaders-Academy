@@ -34,12 +34,19 @@ describe('participant registration validation', () => {
         teacherName: 'ნინო მასწავლებელი',
       }).success,
     ).toBe(true);
+    expect(
+      educationSchema.safeParse({
+        school: 'სკოლა N1',
+        grade: '13',
+        teacherName: 'ნინო მასწავლებელი',
+      }).success,
+    ).toBe(false);
     expect(educationSchema.safeParse({ school: '', grade: '', teacherName: '' }).success).toBe(
       false,
     );
   });
 
-  it('requires a guardian for every participant', () => {
+  it('requires a guardian with a 9-digit Georgian mobile number', () => {
     expect(
       guardianSchema.safeParse({
         guardianFullName: 'მარიამ ბერიძე',
@@ -47,6 +54,20 @@ describe('participant registration validation', () => {
         guardianEmail: 'parent@example.com',
       }).success,
     ).toBe(true);
+    expect(
+      guardianSchema.safeParse({
+        guardianFullName: 'მარიამ ბერიძე',
+        guardianPhone: '555 12 34 56',
+        guardianEmail: 'parent@example.com',
+      }).success,
+    ).toBe(true);
+    expect(
+      guardianSchema.safeParse({
+        guardianFullName: 'მარიამ ბერიძე',
+        guardianPhone: '322123456',
+        guardianEmail: 'parent@example.com',
+      }).success,
+    ).toBe(false);
     expect(
       guardianSchema.safeParse({
         guardianFullName: '',

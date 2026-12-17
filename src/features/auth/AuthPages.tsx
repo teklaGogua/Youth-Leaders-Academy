@@ -13,7 +13,8 @@ import {
 } from './auth.schemas';
 import { useAuth } from './AuthProvider';
 import styles from './AuthPages.module.scss';
-import { getGeorgianAuthError } from './auth.errors';
+import { getGeorgianAuthError, isEmailNotConfirmedError } from './auth.errors';
+import { PasswordRequirements } from './PasswordRequirements';
 
 function Field({
   id,
@@ -143,6 +144,9 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState('');
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -154,6 +158,8 @@ export function LoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage('');
+    setNotice('');
+    setNeedsConfirmation(false);
     const result = loginSchema.safeParse({ email, password });
     if (!result.success) {
       setErrors(getValidationErrors(result.error));
@@ -166,8 +172,31 @@ export function LoginPage() {
       navigate(destination, { replace: true });
     } catch (error) {
       setMessage(getGeorgianAuthError(error, 'login'));
+      setNeedsConfirmation(isEmailNotConfirmedError(error));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    const trimmedEmail = email.trim();
+    if (!supabase || !trimmedEmail || resending) return;
+    setResending(true);
+    setMessage('');
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: trimmedEmail,
+        options: { emailRedirectTo: window.location.origin + '/auth/callback' },
+      });
+      if (error) throw error;
+      setNotice('თუ დადასტურება საჭიროა, ახალი ბმული გამოიგზავნება ელფოსტაზე.');
+      setNeedsConfirmation(false);
+    } catch (error) {
+      setMessage(getGeorgianAuthError(error, 'register'));
+    } finally {
+      setResending(false);
     }
   }
 
@@ -211,6 +240,21 @@ export function LoginPage() {
           <p className={styles.error} role="alert">
             {message}
           </p>
+        )}
+        {notice && (
+          <p className={styles.notice} role="status">
+            {notice}
+          </p>
+        )}
+        {needsConfirmation && email.trim() && (
+          <button
+            className={styles.secondaryButton}
+            type="button"
+            disabled={!configured || resending}
+            onClick={() => void resendConfirmation()}
+          >
+            {resending ? 'იგზავნება…' : 'დადასტურების წერილის ხელახლა გაგზავნა'}
+          </button>
         )}
         <Field
           id="login-email"
@@ -406,6 +450,7 @@ export function ResetPasswordPage() {
           onChange={setPassword}
           autoComplete="new-password"
         />
+        <PasswordRequirements password={password} />
         <PasswordField
           id="new-password-confirmation"
           label="გაიმეორეთ ახალი პაროლი"
@@ -429,7 +474,7 @@ export function ResetPasswordPage() {
 }
 
 export function AuthCallbackPage() {
-  const navigate = useNavigate();
+  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -446,9 +491,15 @@ export function AuthCallbackPage() {
         if (!active) return;
 
         if (result.status === 'success') {
-          // Remove one-time credentials from the address bar before navigating.
+          // Remove one-time credentials from the address bar once verified.
           window.history.replaceState(null, '', window.location.pathname);
-          navigate('/registration', { replace: true });
+          try {
+            sessionStorage.removeItem('registration-awaiting-email');
+            sessionStorage.removeItem('registration-awaiting-email-address');
+          } catch {
+            // Storage may be unavailable in private browsers.
+          }
+          setConfirmed(true);
         } else if (result.status === 'invalid_link') {
           setError('დადასტურების ბმული არასწორია ან ვადაგასულია. მოითხოვეთ ახალი ბმული.');
         } else {
@@ -463,17 +514,31 @@ export function AuthCallbackPage() {
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, []);
 
   return (
     <FormCard
-      title="ელფოსტის დადასტურება"
-      description="თქვენი ანგარიშის დადასტურების პროცესი მიმდინარეობს."
+      title={confirmed ? 'ელფოსტა დადასტურებულია' : 'ელფოსტის დადასტურება'}
+      description={
+        confirmed
+          ? 'თქვენი ელფოსტა წარმატებით დადასტურდა.'
+          : 'თქვენი ანგარიშის დადასტურების პროცესი მიმდინარეობს.'
+      }
     >
       {error ? (
         <p className={styles.error} role="alert">
           {error}
         </p>
+      ) : confirmed ? (
+        <>
+          <p className={styles.notice} role="status">
+            შეგიძლიათ დახუროთ ეს ფანჯარა და გააგრძელოთ წინა გვერდზე, ან გააგრძელოთ რეგისტრაცია
+            აქედან.
+          </p>
+          <Link className={styles.submit} to="/registration">
+            რეგისტრაციის გაგრძელება
+          </Link>
+        </>
       ) : (
         <p role="status">მიმდინარეობს დადასტურება…</p>
       )}

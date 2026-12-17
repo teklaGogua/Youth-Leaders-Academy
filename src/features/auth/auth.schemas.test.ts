@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getAuthenticatedHomeRoute,
+  getPasswordRequirements,
   getPasswordResetDestination,
   isSafeRedirectPath,
   loginSchema,
@@ -25,6 +26,61 @@ describe('authentication validation', () => {
       passwordConfirmation: 'short',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('requires at least 8 characters, one uppercase letter, one number, and one symbol for registration', () => {
+    expect(
+      registrationSchema.safeParse({
+        firstName: 'ანა',
+        lastName: 'ბერიძე',
+        email: 'ana@example.com',
+        password: 'password1!',
+        passwordConfirmation: 'password1!',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      registrationSchema.safeParse({
+        firstName: 'ანა',
+        lastName: 'ბერიძე',
+        email: 'ana@example.com',
+        password: 'Password1',
+        passwordConfirmation: 'Password1',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      registrationSchema.safeParse({
+        firstName: 'ანა',
+        lastName: 'ბერიძე',
+        email: 'ana@example.com',
+        password: 'Password!',
+        passwordConfirmation: 'Password!',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      registrationSchema.safeParse({
+        firstName: 'ანა',
+        lastName: 'ბერიძე',
+        email: 'ana@example.com',
+        password: 'Password1!',
+        passwordConfirmation: 'Password1!',
+      }).success,
+    ).toBe(true);
+
+    expect(getPasswordRequirements('abc').map((rule) => rule.met)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(getPasswordRequirements('Password1!').map((rule) => rule.met)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it('requires matching password confirmation', () => {
