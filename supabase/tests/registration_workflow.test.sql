@@ -216,22 +216,22 @@ select throws_ok('select public.complete_participant_registration()',
   '23514', null, 'a rejected guardian decision cannot complete participant registration');
 reset role;
 
--- A guardian's approval is tied to the current guardian declaration version.
+-- Step 4 requires current Terms and Privacy versions, independent of guardian declaration.
 reset role;
 update public.legal_documents
 set version = '0.2-test'
-where document_type = 'guardian_consent' and is_current;
+where document_type = 'terms' and is_current;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"99999999-9999-4999-8999-999999999999","role":"authenticated"}', true);
 select throws_ok(
   $test$select public.save_participant_registration_step(4, '{"termsAccepted":true,"privacyAccepted":true,"termsVersion":"0.1-placeholder","privacyVersion":"0.1-placeholder"}'::jsonb)$test$,
-  '23514', null, 'Step 4 rejects guardian consent captured against an outdated guardian declaration'
+  '23514', null, 'Step 4 rejects outdated Terms document version'
 );
 reset role;
 update public.legal_documents
 set version = '0.1-placeholder'
-where document_type = 'guardian_consent' and is_current;
+where document_type = 'terms' and is_current;
 insert into public.guardian_verification_tokens (
   user_id, guardian_email, token_hash, purpose, expires_at
 ) values (
@@ -303,13 +303,12 @@ reset role;
 select is((select used_at is not null from public.guardian_verification_tokens
   where token_hash = repeat('z',64)), true,
   'guardian details edit invalidates the prior outstanding verification link');
-select is((select guardian_verified_at is null and guardian_verified_email is null
-    and parental_consent_at is null and parental_consent_rejected_at is null
-    and guardian_consent_pending_at is not null
+select is((select guardian_consent_pending_at is null
+    and guardian_email = 'parent.changed@example.test'
     and completed_at is not null and step_4_completed_at is not null
   from public.participant_registrations
   where user_id = '99999999-9999-4999-8999-999999999999'), true,
-  'guardian profile edit tracks pending consent while preserving historical completion');
+  'guardian profile edit saves contact details without requiring parental re-verification');
 
 select is((select r.completed_at = snapshot.completed_at
     from public.participant_registrations r cross join participant_legal_acceptance_snapshot snapshot
