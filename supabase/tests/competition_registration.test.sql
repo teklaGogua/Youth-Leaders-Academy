@@ -46,7 +46,7 @@ insert into public.participant_registrations(
   now(),now(),now(),now(),'0.1-placeholder',now(),'0.1-placeholder',now(),
   now(),'0.1-placeholder','0.1-placeholder','0.1-placeholder',now());
 
-update public.participant_registrations set terms_accepted_at=null
+update public.participant_registrations set terms_version=null, terms_accepted_at=null
 where user_id='a1000000-0000-4000-8000-000000000003';
 
 insert into public.competitions(id,slug,title,registration_start,registration_end,fee,status) values

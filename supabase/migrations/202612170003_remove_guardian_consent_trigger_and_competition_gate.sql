@@ -40,12 +40,12 @@ begin
 
   select version into v_terms_version
   from public.legal_documents
-  where document_type = 'terms' and is_current and approved_at is not null
+  where document_type = 'terms' and is_current
   order by created_at desc limit 1;
 
   select version into v_privacy_version
   from public.legal_documents
-  where document_type = 'privacy' and is_current and approved_at is not null
+  where document_type = 'privacy' and is_current
   order by created_at desc limit 1;
 
   if v_guardian_changed and not v_earlier_stage_reset then
