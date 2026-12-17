@@ -1,5 +1,8 @@
 type ConfirmationAttempt = 'wait' | 'stop';
 
+export const ACCOUNT_CONFIRMATION_POLL_INTERVAL_MS = 5_000;
+const RETURN_CHECK_DEBOUNCE_MS = 1_000;
+
 // Authenticate with the credentials just entered by the participant, never
 // query public email status or transfer a session from the confirming browser.
 export function watchAccountConfirmation(
@@ -8,7 +11,7 @@ export function watchAccountConfirmation(
   startedAt: number,
 ) {
   const deadline = startedAt + 10 * 60_000;
-  const interval = 30_000;
+  const interval = ACCOUNT_CONFIRMATION_POLL_INTERVAL_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = true;
   let running = false;
@@ -27,13 +30,14 @@ export function watchAccountConfirmation(
     timer = setTimeout(() => void tick(), delay);
   }
 
-  async function tick() {
+  async function tick(immediate = false) {
     if (!active || running) return;
     if (Date.now() >= deadline) {
       stop();
       return;
     }
-    if (Date.now() - lastAttempt < interval || document.visibilityState === 'hidden') {
+    const minWait = immediate ? RETURN_CHECK_DEBOUNCE_MS : interval;
+    if (Date.now() - lastAttempt < minWait || document.visibilityState === 'hidden') {
       clearTimeout(timer);
       timer = setTimeout(() => void tick(), Math.min(interval, deadline - Date.now()));
       return;
@@ -51,7 +55,7 @@ export function watchAccountConfirmation(
   }
 
   function onReturn() {
-    if (document.visibilityState !== 'hidden') void tick();
+    if (document.visibilityState !== 'hidden') void tick(true);
   }
 
   function dispose() {

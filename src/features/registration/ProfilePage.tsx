@@ -16,40 +16,11 @@ import {
 } from '../competition/competition.state';
 import type { CompetitionApplication } from '../competition/competition.types';
 
-import {
-  guardianDecisionRecorded,
-  isSameGuardianEmail,
-  SAME_GUARDIAN_EMAIL_MESSAGE,
-} from './guardian-verification';
-import { useVerificationRefresh } from './verification-refresh';
+import { isSameGuardianEmail, SAME_GUARDIAN_EMAIL_MESSAGE } from './guardian-verification';
 
 type Section = 'personal' | 'education' | 'guardian';
-type GuardianProgress = Pick<
-  ParticipantRegistration,
-  | 'completed_at'
-  | 'guardian_verified_at'
-  | 'guardian_verified_email'
-  | 'guardian_email'
-  | 'parental_consent_at'
-  | 'guardian_full_name'
-  | 'guardian_phone'
->;
-export function isGuardianReverificationPending(row: GuardianProgress | null) {
-  if (!row) return false;
-  if (
-    !row.guardian_full_name?.trim() ||
-    row.guardian_full_name.trim().length < 3 ||
-    !row.guardian_phone?.trim() ||
-    row.guardian_phone.trim().length < 6 ||
-    !row.guardian_email?.trim()
-  ) {
-    return false;
-  }
-  return !(
-    row.guardian_verified_at &&
-    row.guardian_verified_email === row.guardian_email &&
-    row.parental_consent_at
-  );
+export function isGuardianReverificationPending() {
+  return false;
 }
 type Values = {
   firstName: string;
@@ -185,10 +156,6 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<Section | null>(null);
   const [saving, setSaving] = useState(false);
-  const [guardianSending, setGuardianSending] = useState(false);
-  const [guardianRequest, setGuardianRequest] = useState<number | null>(null);
-  const [guardianCooldownUntil, setGuardianCooldownUntil] = useState(0);
-  const [guardianCooldownRemaining, setGuardianCooldownRemaining] = useState(0);
   const [passwordEditing, setPasswordEditing] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
@@ -219,25 +186,6 @@ export default function ProfilePage() {
     };
   }, [user?.id]);
 
-  useVerificationRefresh(
-    Boolean(user && row && !loading && !saving && !guardianSending),
-    guardianRequest !== null,
-    guardianRequest,
-    async (signal) => {
-      if (!supabase || !user) return true;
-      const { data, error: refreshError } = await supabase
-        .from('participant_registrations')
-        .select('*')
-        .eq('user_id', user.id)
-        .abortSignal(signal)
-        .maybeSingle();
-      if (signal.aborted || refreshError || !data) return false;
-      setRow(data);
-      const decided = guardianDecisionRecorded(data, guardianRequest ?? 0);
-      if (decided && guardianRequest !== null) setGuardianRequest(null);
-      return decided;
-    },
-  );
   function beginEdit(section: Section) {
     setEditing(section);
     setValues(row ? fromRow(row) : empty);
@@ -269,81 +217,26 @@ export default function ProfilePage() {
         p_payload: payload,
       });
       if (rpcError) throw rpcError;
+      if (section === 'personal') {
+        void supabase.auth
+          .updateUser({
+            data: { full_name: `${values.firstName.trim()} ${values.lastName.trim()}` },
+          })
+          .catch(() => undefined);
+      }
       const parsed = parseProfileRpcResponse(data);
       if (!parsed.success) throw new Error('Unexpected profile response');
       const updated = parsed.data.registration as ParticipantRegistration;
       setRow(updated);
       setValues(fromRow(updated));
       setEditing(null);
-      setNotice(
-        section === 'guardian' && parsed.data.guardianChanged
-          ? 'მეურვის მონაცემები შენახულია. გამოიყენეთ ხელახალი დადასტურების ღილაკი ამ ბარათში.'
-          : 'ცვლილებები წარმატებით შენახულია.',
-      );
+      setNotice('ცვლილებები წარმატებით შენახულია.');
     } catch {
       setError('შენახვა ვერ მოხერხდა. სცადეთ ხელახლა.');
     } finally {
       setSaving(false);
     }
   }
-  async function sendGuardianVerification() {
-    if (!supabase || !user || guardianSending || guardianCooldownRemaining > 0) return;
-    setError('');
-    setNotice('');
-    if (isSameGuardianEmail(row?.guardian_email, user.email)) {
-      setError(SAME_GUARDIAN_EMAIL_MESSAGE);
-      return;
-    }
-    setGuardianSending(true);
-    const requestedAt = Date.now();
-    try {
-      const { data, error: sendError } = await supabase.functions.invoke('guardian-verification', {
-        body: { action: 'send', participantId: user.id, registrationId: user.id },
-      });
-      if (sendError) {
-        const message = sendError.message ?? '';
-        const context = (sendError as { context?: unknown }).context;
-        const status = context instanceof Response ? context.status : undefined;
-        if (
-          status === 429 ||
-          message.includes('429') ||
-          message.toLowerCase().includes('too many')
-        ) {
-          setGuardianCooldownUntil(Date.now() + 15 * 60 * 1000);
-          throw new Error(
-            'შეტყობინებების ლიმიტი ამოიწურა. ხელახლა გაგზავნა 15 წუთში იქნება შესაძლებელი.',
-          );
-        }
-        throw new Error(
-          'მეურვის ელფოსტის გაგზავნა ვერ მოხერხდა. შეამოწმეთ მისამართი და სცადეთ მოგვიანებით.',
-        );
-      }
-      if (!data || data.sent !== true) {
-        if (data?.alreadyCompleted) {
-          setNotice('მეურვის ელფოსტა და თანხმობა უკვე დადასტურებულია.');
-          return;
-        }
-        throw new Error(data?.error ?? 'წერილის გაგზავნა ვერ დადასტურდა. სცადეთ მოგვიანებით.');
-      }
-      setGuardianRequest(requestedAt);
-      setGuardianCooldownUntil(Date.now() + 60 * 1000);
-      setNotice('მეურვის დადასტურებისა და თანხმობის წერილი წარმატებით გაიგზავნა.');
-    } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'წერილის გაგზავნა ვერ მოხერხდა.');
-    } finally {
-      setGuardianSending(false);
-    }
-  }
-  useEffect(() => {
-    const updateCooldown = () => {
-      setGuardianCooldownRemaining(
-        Math.max(0, Math.ceil((guardianCooldownUntil - Date.now()) / 1000)),
-      );
-    };
-    updateCooldown();
-    const interval = window.setInterval(updateCooldown, 1000);
-    return () => window.clearInterval(interval);
-  }, [guardianCooldownUntil]);
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice('');
@@ -394,14 +287,7 @@ export default function ProfilePage() {
       </main>
     );
   const completed = Boolean(row?.completed_at);
-  const guardianConfirmed = Boolean(
-    row?.guardian_verified_at &&
-      !row.guardian_consent_pending_at &&
-      !row.parental_consent_rejected_at &&
-      row.guardian_verified_email === row.guardian_email &&
-      row.parental_consent_at,
-  );
-  const guardianReverificationPending = isGuardianReverificationPending(row);
+  const guardianReverificationPending = isGuardianReverificationPending();
   return (
     <main className={styles.page}>
       <div className={styles.wrap}>
@@ -515,35 +401,6 @@ export default function ProfilePage() {
                       </div>
                     );
                   })}
-                  {section === 'guardian' && guardianReverificationPending && (
-                    <div className={styles.guardianWarning} role="alert">
-                      <p>მშობლის / მეურვის ელფოსტა ან თანხმობა საჭიროებს ხელახალ დადასტურებას.</p>
-                      <button
-                        type="button"
-                        className={styles.primary}
-                        onClick={() => void sendGuardianVerification()}
-                        disabled={guardianSending || guardianCooldownRemaining > 0}
-                      >
-                        {guardianSending
-                          ? 'იგზავნება…'
-                          : guardianCooldownRemaining > 0
-                            ? `ხელახლა გაგზავნა ${guardianCooldownRemaining} წმ-ში`
-                            : 'ხელახალი დადასტურება'}
-                      </button>
-                    </div>
-                  )}
-                  {section === 'guardian' && (
-                    <div>
-                      <dt>დადასტურება</dt>
-                      <dd className={guardianConfirmed ? styles.done : styles.pending}>
-                        {guardianConfirmed
-                          ? 'ელფოსტა და თანხმობა დადასტურებულია'
-                          : row.parental_consent_rejected_at
-                            ? 'მეურვემ უარი განაცხადა'
-                            : 'ხელახალი დადასტურება საჭირო'}
-                      </dd>
-                    </div>
-                  )}
                 </dl>
               )}
             </section>

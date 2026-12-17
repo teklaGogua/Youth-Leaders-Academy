@@ -5,26 +5,26 @@ import { supabase } from '../../lib/supabase';
 import {
   educationSchema,
   emptyRegistrationForm,
+  GRADE_OPTIONS,
   guardianSchema,
   legalAgreementsSchema,
+  normalizeGeorgianPhone,
   personalInformationSchema,
+  stripGeorgianPhonePrefix,
   type RegistrationFormValues,
 } from './registration.schemas';
 import styles from './RegistrationPage.module.scss';
 import { useAuth } from '../auth/AuthProvider';
 import { registrationSchema } from '../auth/auth.schemas';
+import { PasswordRequirements } from '../auth/PasswordRequirements';
 import { watchAccountConfirmation } from '../auth/account-confirmation';
-import { getGeorgianAuthError } from '../auth/auth.errors';
+import { getGeorgianAuthError, isEmailNotConfirmedError } from '../auth/auth.errors';
 import { getNextRegistrationStep } from './registration.progress';
 import {
-  guardianDecisionRecorded,
   SAME_GUARDIAN_EMAIL_MESSAGE,
   isSameGuardianEmail,
   getGuardianDocumentVersions,
-  saveGuardianBeforeVerification,
 } from './guardian-verification';
-
-import { useVerificationRefresh } from './verification-refresh';
 
 const steps = ['პირადი ინფორმაცია', 'განათლება', 'მშობელი / მეურვე', 'სამართლებრივი შეთანხმებები'];
 
@@ -35,6 +35,7 @@ function Field({
   onChange,
   type = 'text',
   multiline = false,
+  error,
 }: {
   name: string;
   label: string;
@@ -42,6 +43,7 @@ function Field({
   onChange: (value: string) => void;
   type?: string;
   multiline?: boolean;
+  error?: string;
 }) {
   return (
     <label className={styles.field}>
@@ -52,6 +54,7 @@ function Field({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           rows={4}
+          aria-invalid={Boolean(error)}
           required
         />
       ) : (
@@ -60,8 +63,90 @@ function Field({
           type={type}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          aria-invalid={Boolean(error)}
           required
         />
+      )}
+      {error && (
+        <span className={styles.fieldError} role="alert">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function GradeSelect({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <label className={styles.field}>
+      <span>კლასი</span>
+      <select
+        name="grade"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        required
+      >
+        <option value="">აირჩიეთ კლასი</option>
+        {GRADE_OPTIONS.map((option) => (
+          <option key={option} value={option}>
+            {option} კლასი
+          </option>
+        ))}
+      </select>
+      {error && (
+        <span className={styles.fieldError} role="alert">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function PhoneField({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const localDigits = stripGeorgianPhonePrefix(value);
+  return (
+    <label className={styles.field}>
+      <span>ტელეფონის ნომერი</span>
+      <div className={styles.phoneGroup}>
+        <span className={styles.phonePrefix} aria-hidden="true">
+          +995
+        </span>
+        <input
+          name="guardianPhone"
+          type="tel"
+          inputMode="numeric"
+          placeholder="5XX XXX XXX"
+          maxLength={9}
+          value={localDigits}
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, '').slice(0, 9);
+            onChange(digits ? '+995' + digits : '');
+          }}
+          aria-invalid={Boolean(error)}
+          required
+        />
+      </div>
+      {error && (
+        <span className={styles.fieldError} role="alert">
+          {error}
+        </span>
       )}
     </label>
   );
@@ -70,21 +155,31 @@ function Field({
 function Checkbox({
   checked,
   onChange,
+  error,
   children,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
+  error?: string;
   children: ReactNode;
 }) {
   return (
-    <label className={styles.checkbox}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span>{children}</span>
-    </label>
+    <div>
+      <label className={styles.checkbox}>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          aria-invalid={Boolean(error)}
+        />
+        <span>{children}</span>
+      </label>
+      {error && (
+        <span className={styles.fieldError} role="alert">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -111,7 +206,13 @@ export function RegistrationPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountFirstName, setAccountFirstName] = useState('');
   const [accountLastName, setAccountLastName] = useState('');
-  const [accountEmail, setAccountEmail] = useState('');
+  const [accountEmail, setAccountEmail] = useState(() => {
+    try {
+      return sessionStorage.getItem('registration-awaiting-email-address') ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [accountPassword, setAccountPassword] = useState('');
   const [accountPasswordConfirmation, setAccountPasswordConfirmation] = useState('');
   const [accountMessage, setAccountMessage] = useState('');
@@ -124,7 +225,7 @@ export function RegistrationPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [guardianRequest, setGuardianRequest] = useState<number | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [awaitingAccount, setAwaitingAccount] = useState(() => {
     try {
       return sessionStorage.getItem('registration-awaiting-email') === '1';
@@ -147,6 +248,7 @@ export function RegistrationPage() {
     setConfirmationStarted(null);
     try {
       sessionStorage.removeItem('registration-awaiting-email');
+      sessionStorage.removeItem('registration-awaiting-email-address');
     } catch {
       // Storage may be unavailable in private browsers.
     }
@@ -162,7 +264,9 @@ export function RegistrationPage() {
         if (!credentials) return 'stop';
         const { error } = await client.auth.signInWithPassword(credentials);
         if (!error) return 'stop';
-        if (error.code === 'email_not_confirmed') return 'wait';
+        if (isEmailNotConfirmedError(error)) {
+          return 'wait';
+        }
         if (error.status === 0 || (error.status ?? 0) >= 500) return 'wait';
         return 'stop';
       },
@@ -235,7 +339,6 @@ export function RegistrationPage() {
     let active = true;
     async function load() {
       setRegistration(null);
-      setGuardianRequest(null);
       if (!userId || !supabase) {
         setForm(emptyRegistrationForm);
         setLoading(false);
@@ -286,53 +389,25 @@ export function RegistrationPage() {
     [documents],
   );
   const legalDocumentsAvailable = Boolean(terms && privacy);
-  const guardianDetailsSaved = Boolean(
-    registration?.step_3_completed_at &&
-      registration.guardian_full_name === form.guardianFullName.trim() &&
-      registration.guardian_phone === form.guardianPhone.trim() &&
-      registration.guardian_email === form.guardianEmail.trim().toLowerCase(),
-  );
-
-  useVerificationRefresh(
-    Boolean(userId && registration && !loading && !saving),
-    guardianRequest !== null,
-    guardianRequest,
-    async (signal) => {
-      if (!supabase || !userId) return true;
-      const { data, error: refreshError } = await supabase
-        .from('participant_registrations')
-        .select('*')
-        .eq('user_id', userId)
-        .abortSignal(signal)
-        .maybeSingle();
-      if (signal.aborted || refreshError || !data) return false;
-      setRegistration(data);
-      const decided = guardianDecisionRecorded(data, guardianRequest ?? 0);
-      if (decided && guardianRequest !== null) setGuardianRequest(null);
-      if (
-        step === 3 &&
-        data.guardian_full_name === form.guardianFullName.trim() &&
-        data.guardian_phone === form.guardianPhone.trim() &&
-        data.guardian_email === form.guardianEmail.trim().toLowerCase() &&
-        getNextRegistrationStep(data) === 4
-      ) {
-        setStep(4);
-      }
-      return decided;
-    },
-  );
 
   function update<K extends keyof RegistrationFormValues>(
     key: K,
     value: RegistrationFormValues[K],
   ) {
     setForm((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
   }
 
   async function saveStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setMessage('');
+    setFieldErrors({});
     if (!supabase) {
       setError('სისტემასთან კავშირი ამჟამად მიუწვდომელია.');
       return;
@@ -348,12 +423,17 @@ export function RegistrationPage() {
             : legalAgreementsSchema;
     const result = schema.safeParse(form);
     if (!result.success) {
-      setError(result.error.issues[0]?.message ?? 'შეამოწმეთ შეყვანილი ინფორმაცია.');
+      const nextErrors: Record<string, string> = {};
+      for (const issue of result.error.issues) {
+        const key = String(issue.path[0] ?? '');
+        if (key && !nextErrors[key]) nextErrors[key] = issue.message;
+      }
+      setFieldErrors(nextErrors);
       return;
     }
 
     if (step === 3 && isSameGuardianEmail(form.guardianEmail, user?.email)) {
-      setError(SAME_GUARDIAN_EMAIL_MESSAGE);
+      setFieldErrors({ guardianEmail: SAME_GUARDIAN_EMAIL_MESSAGE });
       return;
     }
 
@@ -370,7 +450,7 @@ export function RegistrationPage() {
     } else if (step === 3) {
       payload = {
         guardianFullName: form.guardianFullName,
-        guardianPhone: form.guardianPhone,
+        guardianPhone: normalizeGeorgianPhone(form.guardianPhone),
         guardianEmail: form.guardianEmail,
       };
     } else {
@@ -394,38 +474,26 @@ export function RegistrationPage() {
       });
       if (saveError) throw saveError;
 
-      if (step < 3) {
+      if (step === 1) {
+        void supabase.auth
+          .updateUser({
+            data: { full_name: `${form.firstName.trim()} ${form.lastName.trim()}` },
+          })
+          .catch(() => undefined);
+      }
+
+      if (step < 4) {
         setStep((step + 1) as 1 | 2 | 3 | 4);
+        window.scrollTo(0, 0);
         await refreshRegistration();
         return;
       }
       await refreshRegistration();
-      if (step === 3) {
-        setMessage(
-          'მონაცემები შენახულია. მშობელს/მეურვეს გაეგზავნება ერთი ბმული, სადაც შეძლებს ელფოსტის დადასტურებას და თანხმობის ან უარის გამოხატვას.',
-        );
-        return;
-      }
 
-      const { data: saved } = await supabase
-        .from('participant_registrations')
-        .select('*')
-        .maybeSingle();
-      if (
-        saved?.parental_consent_at &&
-        terms &&
-        privacy &&
-        saved.parental_consent_terms_version === terms.version &&
-        saved.parental_consent_privacy_version === privacy.version
-      ) {
-        const { error: completeError } = await supabase.rpc('complete_participant_registration');
-        if (completeError) throw completeError;
-        navigate('/', { replace: true });
-      } else {
-        setMessage(
-          'თქვენი შეთანხმებები შენახულია. რეგისტრაციის დასასრულებლად საჭიროა მშობლის/მეურვის თანხმობა ერთი ელფოსტის ბმულიდან.',
-        );
-      }
+      const { error: completeError } = await supabase.rpc('complete_participant_registration');
+      if (completeError) throw completeError;
+      window.scrollTo(0, 0);
+      navigate('/', { replace: true });
     } catch (saveError) {
       setError(
         saveError instanceof Error ? saveError.message : 'მონაცემების შენახვა ვერ მოხერხდა.',
@@ -433,62 +501,6 @@ export function RegistrationPage() {
     } finally {
       setSaving(false);
     }
-  }
-
-  async function sendGuardianEmail() {
-    const client = supabase;
-    if (!client || !user) return;
-    setError('');
-    setMessage('');
-    setSaving(true);
-    const requestedAt = Date.now();
-    const result = await saveGuardianBeforeVerification(form, {
-      participantId: user.id,
-      participantEmail: user.email,
-      saveGuardian: async (guardian) => {
-        const { error: saveError } = await client.rpc('save_participant_registration_step', {
-          p_step: 3,
-          p_payload: guardian,
-        });
-        return { error: saveError?.message ?? null };
-      },
-      loadRegistration: async () => {
-        const { data, error: loadError } = await client
-          .from('participant_registrations')
-          .select(
-            'user_id, guardian_full_name, guardian_phone, guardian_email, step_3_completed_at',
-          )
-          .eq('user_id', user.id)
-          .maybeSingle();
-        return { data, error: loadError?.message ?? null };
-      },
-      requestVerification: async (identifiers) => {
-        const { error: requestError } = await client.functions.invoke('guardian-verification', {
-          body: { action: 'send', ...identifiers },
-        });
-        return { error: requestError?.message ?? null };
-      },
-    });
-    if (result.status === 'sent' || result.status === 'request_failed') await refreshRegistration();
-    if (result.status === 'sent') {
-      setGuardianRequest(requestedAt);
-      setMessage(
-        'მშობლის/მეურვის ელფოსტაზე გაიგზავნა ერთი ბმული ელფოსტის დასადასტურებლად და თანხმობის ან უარის გამოსახატავად.',
-      );
-    } else if (result.status === 'invalid') {
-      setError(result.message);
-    } else if (result.status === 'save_failed') {
-      setError(
-        'მშობლის/მეურვის მონაცემების შენახვა ვერ მოხერხდა. გადაამოწმეთ ველები და სცადეთ ხელახლა.',
-      );
-    } else if (result.status === 'read_failed' || result.status === 'saved_record_mismatch') {
-      setError(
-        'შენახული მშობლის/მეურვის მონაცემების დადასტურება ვერ მოხერხდა. ხელახლა სცადეთ შენახვა.',
-      );
-    } else {
-      setError('დადასტურების წერილის გაგზავნა ვერ მოხერხდა. სცადეთ მოგვიანებით.');
-    }
-    setSaving(false);
   }
 
   async function leaveUnavailableProfile() {
@@ -524,8 +536,8 @@ export function RegistrationPage() {
       );
       setAccountMessage(
         requiresConfirmation
-          ? 'თუ ამ ელფოსტის დადასტურება საჭიროა, მიიღებთ დადასტურების წერილს. ' +
-              'თუ ანგარიში უკვე გაქვთ, შედით ან აღადგინეთ პაროლი.'
+          ? 'დადასტურების ბმული გამოიგზავნა მითითებულ ელფოსტაზე. ' +
+              'გახსენით წერილი და დაადასტურეთ ანგარიში.'
           : 'ანგარიში შეიქმნა. რეგისტრაციის გვერდზე გადამისამართება…',
       );
       if (requiresConfirmation) {
@@ -542,6 +554,7 @@ export function RegistrationPage() {
       if (requiresConfirmation) {
         try {
           sessionStorage.setItem('registration-awaiting-email', '1');
+          sessionStorage.setItem('registration-awaiting-email-address', result.data.email);
         } catch {
           // The in-memory continuation still works when storage is blocked.
         }
@@ -555,26 +568,22 @@ export function RegistrationPage() {
   }
 
   if (authLoading) return <p role="status">მონაცემები იტვირთება…</p>;
-  if (!user && awaitingAccount) {
+  if (!user && awaitingAccount && accountEmail.trim()) {
+    const trimmedEmail = accountEmail.trim();
     return (
       <main className={styles.page}>
         <section className={styles.card}>
-          <h1>დაადასტურეთ ელფოსტა</h1>
+          <p className={styles.eyebrow}>Youth Leaders Academy · რეგისტრაცია</p>
+          <h1>შეამოწმეთ თქვენი ელფოსტა</h1>
           {accountMessage && <p role="status">{accountMessage}</p>}
           <p className={styles.hint}>
-            {confirmationStarted !== null
-              ? 'დადასტურების შემდეგ რეგისტრაცია ავტომატურად გაგრძელდება. დატოვეთ გვერდი ღია.'
-              : 'თუ ავტომატური გაგრძელება ვერ მოხერხდა, შედით თქვენს ანგარიშში.'}
+            გამოიგზავნა მისამართზე: <strong>{trimmedEmail}</strong>
           </p>
-          {confirmationStarted === null && (
-            <Field
-              name="resendEmail"
-              label="ელფოსტა"
-              type="email"
-              value={accountEmail}
-              onChange={setAccountEmail}
-            />
-          )}
+          <p className={styles.hint}>
+            {confirmationStarted !== null
+              ? 'დადასტურების შემდეგ ეს გვერდი ავტომატურად გადავა შემდეგ ეტაპზე. შეგიძლიათ დატოვოთ გვერდი ღია.'
+              : 'დადასტურების შემდეგ შედით ანგარიშში რეგისტრაციის გასაგრძელებლად.'}
+          </p>
           {accountError && (
             <p className={styles.error} role="alert">
               {accountError}
@@ -583,8 +592,8 @@ export function RegistrationPage() {
           <div className={styles.confirmationActions}>
             <button
               type="button"
-              className={styles.secondary}
-              disabled={!configured || !accountEmail.trim() || resending || resendRemaining > 0}
+              className={styles.primary}
+              disabled={!configured || !trimmedEmail || resending || resendRemaining > 0}
               onClick={() => void resendAccountConfirmation()}
             >
               {resending
@@ -593,28 +602,26 @@ export function RegistrationPage() {
                   ? `ხელახლა გაგზავნა ${resendRemaining} წმ-ში`
                   : 'დადასტურების წერილის ხელახლა გაგზავნა'}
             </button>
-            <Link className={styles.primary} to="/login?resume=registration">
-              შესვლა და რეგისტრაციის გაგრძელება
-            </Link>
             <button
               type="button"
               className={styles.secondary}
               onClick={() => {
                 try {
                   sessionStorage.removeItem('registration-awaiting-email');
+                  sessionStorage.removeItem('registration-awaiting-email-address');
                 } catch {
                   // Storage is optional.
                 }
                 pendingCredentials.current = null;
                 setConfirmationStarted(null);
                 setAwaitingAccount(false);
+                setAccountEmail('');
+                setAccountMessage('');
+                setAccountError('');
               }}
             >
-              სხვა ანგარიშის შექმნა
+              სხვა ელფოსტით რეგისტრაცია
             </button>
-            <Link className={styles.recoveryLink} to="/forgot-password">
-              დაგავიწყდათ პაროლი?
-            </Link>
           </div>
         </section>
       </main>
@@ -662,6 +669,7 @@ export function RegistrationPage() {
               value={accountPassword}
               onChange={setAccountPassword}
             />
+            <PasswordRequirements password={accountPassword} />
             <Field
               name="passwordConfirmation"
               label="გაიმეორეთ პაროლი"
@@ -746,7 +754,7 @@ export function RegistrationPage() {
           ))}
         </div>
 
-        <form onSubmit={(event) => void saveStep(event)}>
+        <form onSubmit={(event) => void saveStep(event)} noValidate>
           {step === 1 && (
             <>
               <Field
@@ -754,12 +762,14 @@ export function RegistrationPage() {
                 label="სახელი"
                 value={form.firstName}
                 onChange={(value) => update('firstName', value)}
+                error={fieldErrors.firstName}
               />
               <Field
                 name="lastName"
                 label="გვარი"
                 value={form.lastName}
                 onChange={(value) => update('lastName', value)}
+                error={fieldErrors.lastName}
               />
               <Field
                 name="age"
@@ -767,6 +777,7 @@ export function RegistrationPage() {
                 type="number"
                 value={form.age}
                 onChange={(value) => update('age', value)}
+                error={fieldErrors.age}
               />
               <Field
                 name="biography"
@@ -774,6 +785,7 @@ export function RegistrationPage() {
                 multiline
                 value={form.biography}
                 onChange={(value) => update('biography', value)}
+                error={fieldErrors.biography}
               />
             </>
           )}
@@ -784,38 +796,39 @@ export function RegistrationPage() {
                 label="სკოლა"
                 value={form.school}
                 onChange={(value) => update('school', value)}
+                error={fieldErrors.school}
               />
-              <Field
-                name="grade"
-                label="კლასი"
+              <GradeSelect
                 value={form.grade}
                 onChange={(value) => update('grade', value)}
+                error={fieldErrors.grade}
               />
               <Field
                 name="teacherName"
                 label="მასწავლებლის სახელი და გვარი"
                 value={form.teacherName}
                 onChange={(value) => update('teacherName', value)}
+                error={fieldErrors.teacherName}
               />
             </>
           )}
           {step === 3 && (
             <>
               <p className={styles.hint}>
-                მშობლის ან მეურვის მითითება სავალდებულოა ყველა მონაწილისთვის, ასაკის მიუხედავად.
+                მშობლის ან მეურვის საკონტაქტო მონაცემების მითითება სავალდებულოა ყველა მონაწილისთვის,
+                ასაკის მიუხედავად.
               </p>
               <Field
                 name="guardianFullName"
                 label="მშობლის / მეურვის სრული სახელი"
                 value={form.guardianFullName}
                 onChange={(value) => update('guardianFullName', value)}
+                error={fieldErrors.guardianFullName}
               />
-              <Field
-                name="guardianPhone"
-                label="ტელეფონის ნომერი"
-                type="tel"
+              <PhoneField
                 value={form.guardianPhone}
                 onChange={(value) => update('guardianPhone', value)}
+                error={fieldErrors.guardianPhone}
               />
               <Field
                 name="guardianEmail"
@@ -823,23 +836,15 @@ export function RegistrationPage() {
                 type="email"
                 value={form.guardianEmail}
                 onChange={(value) => update('guardianEmail', value)}
+                error={fieldErrors.guardianEmail}
               />
-              {registration?.guardian_verified_at ? (
-                <p className={styles.success}>
-                  {registration.parental_consent_at
-                    ? 'მშობლის/მეურვის თანხმობა მიღებულია.'
-                    : registration.parental_consent_rejected_at
-                      ? 'მშობელმა/მეურვემ უარი განაცხადა. საჭიროების შემთხვევაში შეგიძლიათ ხელახლა გაუგზავნოთ გადაწყვეტილების ბმული.'
-                      : 'მშობლის ელფოსტა დადასტურებულია; საჭიროა მისი მკაფიო თანხმობა ან უარი ელფოსტაზე გაგზავნილი ბმულიდან.'}
-                </p>
-              ) : null}
             </>
           )}
           {step === 4 && (
             <>
               <p className={styles.hint}>
-                მშობლის/მეურვის თანხმობა გაიცემა ერთი ბმულიდან, რომელიც ელფოსტაზე იგზავნება. ამ
-                ნაბიჯზე თქვენ ეთანხმებით Terms and Conditions-სა და Privacy Policy-ს.
+                რეგისტრაციის დასასრულებლად გაეცანით და დაეთანხმეთ Terms and Conditions-სა და Privacy
+                Policy-ს.
               </p>
               {[terms, privacy].map(
                 (document) =>
@@ -859,23 +864,17 @@ export function RegistrationPage() {
               <Checkbox
                 checked={form.termsAccepted}
                 onChange={(value) => update('termsAccepted', value)}
+                error={fieldErrors.termsAccepted}
               >
                 ვადასტურებ Terms and Conditions-ის გაცნობას და ვეთანხმები მითითებულ ვერსიას.
               </Checkbox>
               <Checkbox
                 checked={form.privacyAccepted}
                 onChange={(value) => update('privacyAccepted', value)}
+                error={fieldErrors.privacyAccepted}
               >
                 ვადასტურებ Privacy Policy-ის გაცნობას და ვეთანხმები მითითებულ ვერსიას.
               </Checkbox>
-              {registration?.parental_consent_at ? (
-                <p className={styles.success}>მშობლის/მეურვის თანხმობა მიღებულია.</p>
-              ) : (
-                <p className={styles.warning}>
-                  მშობლის/მეურვის პასუხი ჯერ არ მიუღია. რეგისტრაცია დასრულდება თანხმობის მიღების
-                  შემდეგ.
-                </p>
-              )}
               {!terms?.approved_at || !privacy?.approved_at ? (
                 <p className={styles.warning}>
                   სამართლებრივი დოკუმენტები დროებითი placeholder-ებია (ვერსია 0.1-placeholder) და
@@ -895,28 +894,17 @@ export function RegistrationPage() {
               {message}
             </p>
           )}
-          {step === 3 && (
-            <button
-              className={styles.secondary}
-              type="button"
-              onClick={() => void sendGuardianEmail()}
-              disabled={
-                saving ||
-                (Boolean(registration?.guardian_verified_at && registration?.parental_consent_at) &&
-                  guardianDetailsSaved)
-              }
-            >
-              {saving
-                ? 'იგზავნება…'
-                : 'მშობლისთვის დადასტურებისა და თანხმობის ბმულის გაგზავნა / ხელახლა გაგზავნა'}
-            </button>
-          )}
           <div className={styles.actions}>
             {step > 1 && (
               <button
                 className={styles.secondary}
                 type="button"
-                onClick={() => setStep((step - 1) as 1 | 2 | 3 | 4)}
+                onClick={() => {
+                  setFieldErrors({});
+                  setError('');
+                  setStep((step - 1) as 1 | 2 | 3 | 4);
+                  window.scrollTo(0, 0);
+                }}
               >
                 უკან
               </button>

@@ -29,6 +29,15 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function clearPendingRegistrationConfirmation() {
+  try {
+    sessionStorage.removeItem('registration-awaiting-email');
+    sessionStorage.removeItem('registration-awaiting-email-address');
+  } catch {
+    // Storage may be unavailable in private browsers.
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
@@ -63,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (!isCurrent()) return;
+    if (snapshot.user) clearPendingRegistrationConfirmation();
     setUser(snapshot.user);
     setRole(snapshot.role);
     setProfileError(snapshot.profileError);
@@ -141,6 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return requiresSignupConfirmation(data);
       },
       async signOut() {
+        clearPendingRegistrationConfirmation();
         if (!supabase) return;
         const { error } = await supabase.auth.signOut();
         if (error) {

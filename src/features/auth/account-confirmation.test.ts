@@ -20,21 +20,23 @@ describe('automatic account confirmation continuation', () => {
     attempt.mockResolvedValueOnce('wait').mockResolvedValue('stop');
     const stop = vi.fn();
     dispose = watchAccountConfirmation(attempt, stop, Date.now());
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(attempt).toHaveBeenCalledTimes(2);
     expect(stop).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 
-  it('does not retry faster than the interval when focus events repeat', async () => {
+  it('checks immediately when returning to the tab without double-firing rapid events', async () => {
     const attempt = vi.fn(async () => 'wait' as const);
     dispose = watchAccountConfirmation(attempt, vi.fn(), Date.now());
+    await vi.advanceTimersByTimeAsync(1_200);
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('online'));
-    expect(attempt).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(30_000);
+    await Promise.resolve();
     expect(attempt).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(attempt).toHaveBeenCalledTimes(2);
   });
 
   it('stops after ten minutes and clears pending credentials through the callback', async () => {
@@ -42,7 +44,7 @@ describe('automatic account confirmation continuation', () => {
     const stop = vi.fn();
     dispose = watchAccountConfirmation(attempt, stop, Date.now());
     await vi.advanceTimersByTimeAsync(600_000);
-    expect(attempt).toHaveBeenCalledTimes(19);
+    expect(attempt).toHaveBeenCalledTimes(119);
     expect(stop).toHaveBeenCalledOnce();
   });
 
@@ -50,10 +52,10 @@ describe('automatic account confirmation continuation', () => {
     const attempt = vi.fn<() => Promise<'wait' | 'stop'>>();
     attempt.mockRejectedValueOnce(new Error('offline')).mockResolvedValue('wait');
     dispose = watchAccountConfirmation(attempt, vi.fn(), Date.now());
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(attempt).toHaveBeenCalledTimes(2);
     dispose();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 });
