@@ -7,8 +7,10 @@ alter table public.participant_registrations
   add constraint participant_registrations_completed_consent check (
     completed_at is null
     or (
-      terms_accepted_at is not null
-      and privacy_accepted_at is not null
+      step_1_completed_at is not null
+      and step_2_completed_at is not null
+      and step_3_completed_at is not null
+      and step_4_completed_at is not null
     )
   );
 
