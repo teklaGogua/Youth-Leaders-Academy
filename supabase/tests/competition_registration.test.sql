@@ -46,9 +46,7 @@ insert into public.participant_registrations(
   now(),now(),now(),now(),'0.1-placeholder',now(),'0.1-placeholder',now(),
   now(),'0.1-placeholder','0.1-placeholder','0.1-placeholder',now());
 
-update public.participant_registrations set guardian_consent_pending_at=now(),
- parental_consent_at=null,parental_consent_terms_version=null,
- parental_consent_privacy_version=null,parental_consent_version=null
+update public.participant_registrations set terms_accepted_at=null
 where user_id='a1000000-0000-4000-8000-000000000003';
 
 insert into public.competitions(id,slug,title,registration_start,registration_end,fee,status) values
@@ -128,7 +126,7 @@ select throws_ok($test$select public.register_for_competition('c1000000-0000-400
 
 select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select throws_ok($test$select public.register_for_competition('c1000000-0000-4000-8000-000000000001'::uuid)$test$,
- '23514',null,'pending guardian consent blocks registration');
+ '23514',null,'missing legal acceptance blocks registration');
 select throws_ok($test$select public.cancel_competition_registration('d1000000-0000-4000-8000-000000000001'::uuid)$test$,
  '42501',null,'cross-account application cancellation is denied');
 select is((select count(*)::integer from public.applications
@@ -136,8 +134,7 @@ select is((select count(*)::integer from public.applications
  'participant cannot read another participant applications');
 
 reset role;
-update public.participant_registrations set guardian_consent_pending_at=null,
- parental_consent_at=now(),terms_version='stale-terms',parental_consent_terms_version='stale-terms'
+update public.participant_registrations set terms_accepted_at=now(), terms_version='stale-terms'
 where user_id='a1000000-0000-4000-8000-000000000003';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
