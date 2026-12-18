@@ -59,16 +59,41 @@
 
 .navLink,
 .activeLink {
+  position: relative;
+  display: inline-block;
   padding-block: 6px;
   color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 20px;
   text-decoration: none;
+  transition: color 0.2s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--color-gold-400);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    transform: scaleX(1);
+  }
 }
 
 .activeLink {
   color: var(--color-navy-700);
   font-weight: 600;
+
+  &::after {
+    transform: scaleX(1);
+  }
 }
 
 .loginButton,

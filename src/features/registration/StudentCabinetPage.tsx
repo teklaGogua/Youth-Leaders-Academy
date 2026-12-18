@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../../lib/supabase';
 import { isSameGuardianEmail, SAME_GUARDIAN_EMAIL_MESSAGE } from './guardian-verification';
@@ -11,12 +11,16 @@ type CabinetProfile = {
   studentFirstName: string;
   studentLastName: string;
   studentEmail: string;
+  studentPhone: string;
   avatarUrl: string;
   school: string;
   grade: string;
+  registeredAt: string;
   parentFullName: string;
   parentPhone: string;
   parentEmail: string;
+  parentRelation: string;
+  guardianConsentConfirmed: boolean;
 };
 
 type FormErrors = Partial<Record<keyof CabinetProfile, string>>;
@@ -26,10 +30,12 @@ type StageVisualStatus = 'passed' | 'rejected' | 'pending';
 type CompetitionStageItem = {
   stage: 1 | 2 | 3;
   title: string;
+  subtitle: string;
   description: string;
   status: StageVisualStatus;
   badgeText: string;
   resultLabel: string;
+  metaNote: string;
 };
 
 const navLinks = [
@@ -41,18 +47,20 @@ const navLinks = [
   { to: '/cabinet', label: 'კაბინეტი' },
 ];
 
-
-
 const emptyProfile: CabinetProfile = {
   studentFirstName: '',
   studentLastName: '',
   studentEmail: '',
+  studentPhone: '',
   avatarUrl: '',
   school: '',
   grade: '',
+  registeredAt: '',
   parentFullName: '',
   parentPhone: '',
   parentEmail: '',
+  parentRelation: 'მშობელი / მეურვე',
+  guardianConsentConfirmed: false,
 };
 
 function readSafeText(record: Record<string, unknown>, key: string): string {
@@ -84,6 +92,17 @@ function splitFullName(fullName: string): { firstName: string; lastName: string 
   };
 }
 
+function formatDateLabel(rawDate: string): string {
+  if (!rawDate) return '';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('ka-GE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
 function validateProfile(values: CabinetProfile): FormErrors {
   const errors: FormErrors = {};
   if (!values.studentFirstName.trim()) {
@@ -99,7 +118,7 @@ function validateProfile(values: CabinetProfile): FormErrors {
     errors.studentEmail = 'მიუთითეთ სწორი ელფოსტა';
   }
   if (!values.parentFullName.trim()) {
-    errors.parentFullName = 'მიუთითეთ მშობლის/მეურვის სახელი და გვარი';
+    errors.parentFullName = 'მიუთითეთ მშობლის / მეურვის სახელი და გვარი';
   }
   if (!values.parentPhone.trim() || !/^[+\d\s()-]{6,25}$/.test(values.parentPhone.trim())) {
     errors.parentPhone = 'მიუთითეთ საკონტაქტო ტელეფონი';
@@ -131,7 +150,7 @@ function buildStagesFromUserState(params: {
 
   const stageOneBadge =
     stageOneStatus === 'passed'
-      ? 'მოხვდა'
+      ? 'დადასტურებული'
       : stageOneStatus === 'rejected'
         ? 'ვერ მოხვდა'
         : hasRegistration
@@ -140,7 +159,7 @@ function buildStagesFromUserState(params: {
 
   const stageOneResult =
     stageOneStatus === 'passed'
-      ? '1-ლი ეტაპი: მოხვდა'
+      ? '1-ლი ეტაპი: დადასტურებული'
       : stageOneStatus === 'rejected'
         ? '1-ლი ეტაპი: ვერ მოხვდა'
         : '1-ლი ეტაპი: მოლოდინშია';
@@ -154,7 +173,7 @@ function buildStagesFromUserState(params: {
 
   const stageTwoBadge =
     stageTwoStatus === 'passed'
-      ? 'მოხვდა'
+      ? 'შერჩეული'
       : stageTwoStatus === 'rejected'
         ? 'ვერ მოხვდა'
         : 'მოლოდინში';
@@ -168,7 +187,7 @@ function buildStagesFromUserState(params: {
 
   const stageThreeBadge =
     stageThreeStatus === 'passed'
-      ? 'მოხვდა'
+      ? 'დასრულებული'
       : stageThreeStatus === 'rejected'
         ? 'ვერ მოხვდა'
         : 'მოლოდინში';
@@ -177,49 +196,60 @@ function buildStagesFromUserState(params: {
     {
       stage: 1,
       title: 'ეტაპი 1',
-      description: 'მონაცემების რეგისტრაცია და საწყისი გადამოწმება',
+      subtitle: 'რეგისტრაცია და საწყისი გადამოწმება',
+      description: 'მონაცემების რეგისტრაცია და სტატუსის გადამოწმება.',
       status: stageOneStatus,
       badgeText: stageOneBadge,
       resultLabel: stageOneResult,
+      metaNote:
+        stageOneStatus === 'passed'
+          ? 'სარეგისტრაციო მონაცემები დადასტურებულია'
+          : 'განაცხადის სტატუსი განახლდება ბაზიდან',
     },
     {
       stage: 2,
       title: 'ეტაპი 2',
-      description: 'კონკურსის განაცხადის განხილვა და შერჩევა',
+      subtitle: 'განაცხადის განხილვა და შერჩევა',
+      description: 'კონკურსის განაცხადის დეტალური განხილვა და შერჩევა.',
       status: stageTwoStatus,
       badgeText: stageTwoBadge,
       resultLabel:
         stageTwoStatus === 'passed'
-          ? 'მე-2 ეტაპი: მოხვდა'
+          ? 'მე-2 ეტაპი: შერჩეული'
           : stageTwoStatus === 'rejected'
             ? 'მე-2 ეტაპი: ვერ მოხვდა'
             : 'მე-2 ეტაპი: მოლოდინშია',
+      metaNote: 'შედეგები გამოჩნდება დადასტურების შემდეგ',
     },
     {
       stage: 3,
       title: 'ეტაპი 3',
-      description: 'ფინალური ეტაპი და საბოლოო შედეგები',
+      subtitle: 'ფინალური ეტაპი და საბოლოო შედეგები',
+      description: 'ფინალური ეტაპი, დადასტურება და საბოლოო შედეგები.',
       status: stageThreeStatus,
       badgeText: stageThreeBadge,
       resultLabel:
         stageThreeStatus === 'passed'
-          ? 'მე-3 ეტაპი: მოხვდა'
+          ? 'მე-3 ეტაპი: დასრულებული'
           : stageThreeStatus === 'rejected'
             ? 'მე-3 ეტაპი: ვერ მოხვდა'
             : 'მე-3 ეტაპი: მოლოდინშია',
+      metaNote: 'დამოკიდებულია წინა ეტაპების შედეგზე',
     },
   ];
 }
 
 export default function StudentCabinetPage() {
+  const { pathname } = useLocation();
   const { user } = useAuth();
   const [profile, setProfile] = useState<CabinetProfile>(emptyProfile);
   const [hasRegistration, setHasRegistration] = useState(false);
   const [completedRegistration, setCompletedRegistration] = useState(false);
   const [latestAppStatus, setLatestAppStatus] = useState<string | null>(null);
+  const [latestAppUpdatedAt, setLatestAppUpdatedAt] = useState<string>('');
   const [loadingCabinet, setLoadingCabinet] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [isEditing, setIsEditing] = useState(false);
+  const [editingSection, setEditingSection] = useState<'student' | 'guardian' | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -234,6 +264,7 @@ export default function StudentCabinetPage() {
           setHasRegistration(false);
           setCompletedRegistration(false);
           setLatestAppStatus(null);
+          setLatestAppUpdatedAt('');
           setLoadingCabinet(false);
         }
         return;
@@ -251,12 +282,16 @@ export default function StudentCabinetPage() {
         studentFirstName: readSafeText(meta, 'first_name') || fallbackName.firstName,
         studentLastName: readSafeText(meta, 'last_name') || fallbackName.lastName,
         studentEmail: typeof user.email === 'string' ? user.email.trim() : '',
+        studentPhone: readSafeText(meta, 'phone'),
         avatarUrl: readSafeAvatarUrl(meta),
         school: readSafeText(meta, 'school'),
         grade: readSafeText(meta, 'grade'),
+        registeredAt: '',
         parentFullName: readSafeText(meta, 'guardian_full_name'),
         parentPhone: readSafeText(meta, 'guardian_phone'),
         parentEmail: readSafeText(meta, 'guardian_email'),
+        parentRelation: 'მშობელი / მეურვე',
+        guardianConsentConfirmed: false,
       };
 
       if (active) {
@@ -274,7 +309,7 @@ export default function StudentCabinetPage() {
         const { data: regRow, error: regError } = await supabase
           .from('participant_registrations')
           .select(
-            'first_name, last_name, school, grade, guardian_full_name, guardian_phone, guardian_email, completed_at',
+            'first_name, last_name, school, grade, guardian_full_name, guardian_phone, guardian_email, parental_consent_at, completed_at, created_at',
           )
           .eq('user_id', user.id)
           .maybeSingle();
@@ -288,6 +323,8 @@ export default function StudentCabinetPage() {
         let resolvedParentName = authBaseline.parentFullName;
         let resolvedParentPhone = authBaseline.parentPhone;
         let resolvedParentEmail = authBaseline.parentEmail;
+        let resolvedRegisteredAt = '';
+        let resolvedConsent = false;
 
         if (!regError && regRow) {
           setHasRegistration(true);
@@ -299,6 +336,8 @@ export default function StudentCabinetPage() {
           resolvedParentName = regRow.guardian_full_name?.trim() || resolvedParentName;
           resolvedParentPhone = regRow.guardian_phone?.trim() || resolvedParentPhone;
           resolvedParentEmail = regRow.guardian_email?.trim() || resolvedParentEmail;
+          resolvedRegisteredAt = regRow.created_at || '';
+          resolvedConsent = Boolean(regRow.parental_consent_at);
         }
 
         const { data: participantRow } = await supabase
@@ -322,13 +361,14 @@ export default function StudentCabinetPage() {
 
           const { data: apps } = await supabase
             .from('applications')
-            .select('status, created_at')
+            .select('status, updated_at, created_at')
             .eq('participant_id', participantRow.id)
             .order('created_at', { ascending: false })
             .limit(1);
 
           if (active && apps && apps.length > 0) {
             setLatestAppStatus(apps[0].status);
+            setLatestAppUpdatedAt(apps[0].updated_at || apps[0].created_at || '');
           }
         }
 
@@ -338,12 +378,16 @@ export default function StudentCabinetPage() {
             studentLastName: resolvedLastName,
             studentEmail:
               typeof user.email === 'string' ? user.email.trim() : authBaseline.studentEmail,
+            studentPhone: authBaseline.studentPhone,
             avatarUrl: authBaseline.avatarUrl,
             school: resolvedSchool,
             grade: resolvedGrade,
+            registeredAt: resolvedRegisteredAt,
             parentFullName: resolvedParentName,
             parentPhone: resolvedParentPhone,
             parentEmail: resolvedParentEmail,
+            parentRelation: 'მშობელი / მეურვე',
+            guardianConsentConfirmed: resolvedConsent,
           });
         }
       } finally {
@@ -359,19 +403,20 @@ export default function StudentCabinetPage() {
     };
   }, [user]);
 
-  function handleChange(field: keyof CabinetProfile, value: string) {
+  function handleChange(field: keyof CabinetProfile, value: string | boolean) {
     setProfile((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
+    if (typeof value === 'string' && errors[field as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
   }
 
-  function startEditing() {
+  function startEditing(section: 'student' | 'guardian') {
     setStatusMessage('');
     setErrorMessage('');
-    setIsEditing(true);
-    const section = document.getElementById('cabinet-profile-section');
-    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setEditingSection(section);
+    const targetId =
+      section === 'guardian' ? 'cabinet-guardian-section' : 'cabinet-profile-section';
+    document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -382,7 +427,10 @@ export default function StudentCabinetPage() {
     const cleanGuardianEmail = profile.parentEmail.trim();
     const cleanStudentEmail = profile.studentEmail.trim();
 
-    if (cleanGuardianEmail && isSameGuardianEmail(cleanGuardianEmail, cleanStudentEmail || user?.email)) {
+    if (
+      cleanGuardianEmail &&
+      isSameGuardianEmail(cleanGuardianEmail, cleanStudentEmail || user?.email)
+    ) {
       setErrorMessage(SAME_GUARDIAN_EMAIL_MESSAGE);
       return;
     }
@@ -407,8 +455,8 @@ export default function StudentCabinetPage() {
         });
         if (guardianError) throw guardianError;
       }
-      setIsEditing(false);
-      setStatusMessage('პროფილის მონაცემები შენახულია.');
+      setEditingSection(null);
+      setStatusMessage('პროფილის მონაცემები განახლდა.');
     } catch {
       setErrorMessage('მონაცემების შენახვისას დაფიქსირდა შეცდომა.');
     } finally {
@@ -436,6 +484,9 @@ export default function StudentCabinetPage() {
 
   const passedCount = stages.filter((s) => s.status === 'passed').length;
   const stageOne = stages[0];
+  const schoolAndGrade = [profile.school.trim(), profile.grade.trim()].filter(Boolean).join(', ');
+  const formattedRegDate = formatDateLabel(profile.registeredAt);
+  const formattedAppUpdate = formatDateLabel(latestAppUpdatedAt);
 
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
@@ -451,13 +502,27 @@ export default function StudentCabinetPage() {
             <span>ახალგაზრდა ლიდერთა აკადემია</span>
           </Link>
           <ul className={styles.navList}>
-            {navLinks.map((item) => (
-              <li key={item.to}>
-                <Link to={item.to} className={styles.navLink}>
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            {navLinks.map((item) => {
+              const targetPath = item.to.split('#')[0] || '/';
+              const isHighlighted =
+                targetPath === '/cabinet'
+                  ? pathname.startsWith('/cabinet')
+                  : pathname === targetPath;
+
+              return (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className={
+                      isHighlighted ? `${styles.navLink} ${styles.activeNavLink}` : styles.navLink
+                    }
+                    aria-current={isHighlighted ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           <Link to="/cabinet" className={styles.navUserChip}>
             <LineIcon name="user" size={16} />
@@ -507,15 +572,20 @@ export default function StudentCabinetPage() {
                 />
               </svg>
               <div className={styles.scoreRingText}>
-                <strong>—</strong>
-                <span>შედეგი</span>
+                <strong>
+                  {passedCount}/{stages.length}
+                </strong>
+                <span>ეტაპი</span>
               </div>
             </div>
             <div className={styles.heroProgressText}>
-              <span>პროგრესი</span>
               <strong>
                 {passedCount} / {stages.length} ეტაპი
               </strong>
+              <span>{stageOne.resultLabel}</span>
+              {formattedAppUpdate && (
+                <small className={styles.heroMetaDate}>განახლება: {formattedAppUpdate}</small>
+              )}
             </div>
           </div>
         </header>
@@ -532,303 +602,433 @@ export default function StudentCabinetPage() {
           </div>
         )}
 
-        <div className={styles.mainGrid}>
-          <div className={styles.leftColumn}>
-            <section className={styles.card} aria-labelledby="cabinet-stages-heading">
-              <div className={styles.cardHeader}>
-                <h2 id="cabinet-stages-heading">კონკურსის ეტაპები</h2>
-              </div>
-
-              <div className={styles.stageBars} aria-hidden="true">
-                {stages.map((item) => {
-                  const barClass =
-                    item.status === 'passed'
-                      ? `${styles.stageBar} ${styles.barPassed}`
-                      : item.status === 'rejected'
-                        ? `${styles.stageBar} ${styles.barDanger}`
-                        : `${styles.stageBar} ${styles.barPending}`;
-                  return <span key={item.stage} className={barClass} />;
-                })}
-              </div>
-
-              <div className={styles.stepper}>
-                {stages.map((item) => {
-                  const cardClass =
-                    item.status === 'passed'
-                      ? `${styles.stepItem} ${styles.stepPassed}`
-                      : item.status === 'rejected'
-                        ? `${styles.stepItem} ${styles.stepNotSelected}`
-                        : `${styles.stepItem} ${styles.stepPending}`;
-
-                  const iconClass =
-                    item.status === 'passed'
-                      ? `${styles.stepIcon} ${styles.iconPassed}`
-                      : item.status === 'rejected'
-                        ? `${styles.stepIcon} ${styles.iconDanger}`
-                        : `${styles.stepIcon} ${styles.iconPending}`;
-
-                  const badgeClass =
-                    item.status === 'passed'
-                      ? `${styles.badge} ${styles.success}`
-                      : item.status === 'rejected'
-                        ? `${styles.badge} ${styles.danger}`
-                        : `${styles.badge} ${styles.info}`;
-
-                  const iconSymbol =
-                    item.status === 'passed' ? '✓' : item.status === 'rejected' ? '✕' : '◷';
-
-                  return (
-                    <article className={cardClass} key={item.stage}>
-                      <div className={styles.stepHeader}>
-                        <span className={iconClass} aria-hidden="true">
-                          {iconSymbol}
-                        </span>
-                        <span className={badgeClass}>{item.badgeText}</span>
-                      </div>
-
-                      <div className={styles.stepMeta}>
-                        <span>ეტაპი {item.stage}</span>
-                        <h3>{item.title}</h3>
-                      </div>
-
-                      <p className={styles.stepDescription}>{item.description}</p>
-
-                      <div className={styles.stepFooter}>
-                        სტატუსი: <strong>{item.resultLabel}</strong>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section
-              id="cabinet-profile-section"
-              className={styles.card}
-              aria-labelledby="cabinet-profile-heading"
-            >
-              <div className={styles.cardHeader}>
-                <h2 id="cabinet-profile-heading">პროფილის მონაცემები</h2>
-
-                {!isEditing && (
-                  <button
-                    type="button"
-                    className={`${styles.editButton} ${styles.desktopEditBtn}`}
-                    onClick={startEditing}
-                  >
-                    ✎ რედაქტირება
-                  </button>
-                )}
-              </div>
-
-              {isEditing ? (
-                <form className={styles.form} onSubmit={handleSave} noValidate>
-                  <label className={styles.field}>
-                    <span>მოსწავლის სახელი *</span>
-                    <input
-                      type="text"
-                      value={profile.studentFirstName}
-                      onChange={(e) => handleChange('studentFirstName', e.target.value)}
-                    />
-                    {errors.studentFirstName && (
-                      <span className={styles.fieldError}>{errors.studentFirstName}</span>
-                    )}
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>მოსწავლის გვარი *</span>
-                    <input
-                      type="text"
-                      value={profile.studentLastName}
-                      onChange={(e) => handleChange('studentLastName', e.target.value)}
-                    />
-                    {errors.studentLastName && (
-                      <span className={styles.fieldError}>{errors.studentLastName}</span>
-                    )}
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>მოსწავლის ელფოსტა *</span>
-                    <input
-                      type="email"
-                      value={profile.studentEmail}
-                      onChange={(e) => handleChange('studentEmail', e.target.value)}
-                    />
-                    {errors.studentEmail && (
-                      <span className={styles.fieldError}>{errors.studentEmail}</span>
-                    )}
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>სკოლა / კლასი</span>
-                    <input
-                      type="text"
-                      value={profile.school}
-                      onChange={(e) => handleChange('school', e.target.value)}
-                    />
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>მშობლის / მეურვის სახელი *</span>
-                    <input
-                      type="text"
-                      value={profile.parentFullName}
-                      onChange={(e) => handleChange('parentFullName', e.target.value)}
-                    />
-                    {errors.parentFullName && (
-                      <span className={styles.fieldError}>{errors.parentFullName}</span>
-                    )}
-                  </label>
-
-                  <label className={styles.field}>
-                    <span>მშობლის საკონტაქტო ტელეფონი *</span>
-                    <input
-                      type="tel"
-                      value={profile.parentPhone}
-                      onChange={(e) => handleChange('parentPhone', e.target.value)}
-                    />
-                    {errors.parentPhone && (
-                      <span className={styles.fieldError}>{errors.parentPhone}</span>
-                    )}
-                  </label>
-
-                  <label className={`${styles.field} ${styles.fullWidth}`}>
-                    <span>მშობლის ელფოსტა</span>
-                    <input
-                      type="email"
-                      value={profile.parentEmail}
-                      onChange={(e) => handleChange('parentEmail', e.target.value)}
-                    />
-                    {errors.parentEmail && (
-                      <span className={styles.fieldError}>{errors.parentEmail}</span>
-                    )}
-                  </label>
-
-                  <div className={styles.actions}>
-                    <button
-                      type="button"
-                      className={styles.secondaryButton}
-                      disabled={saving}
-                      onClick={() => {
-                        setErrors({});
-                        setErrorMessage('');
-                        setIsEditing(false);
-                      }}
-                    >
-                      გაუქმება
-                    </button>
-                    <button type="submit" className={styles.primaryButton} disabled={saving}>
-                      {saving ? 'ინახება…' : 'შენახვა'}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <>
-                  <dl className={styles.detailsGrid}>
-                    <div className={styles.detailTile}>
-                      <dt>მოსწავლის სახელი და გვარი</dt>
-                      <dd>
-                        {fullName ? (
-                          fullName
-                        ) : loadingCabinet ? (
-                          '…'
-                        ) : (
-                          <button type="button" className={styles.addInlineBtn} onClick={startEditing}>
-                            + დაამატეთ
-                          </button>
-                        )}
-                      </dd>
-                    </div>
-
-                    <div className={styles.detailTile}>
-                      <dt>მოსწავლის ელფოსტა</dt>
-                      <dd>
-                        {profile.studentEmail ? (
-                          profile.studentEmail
-                        ) : loadingCabinet ? (
-                          '…'
-                        ) : (
-                          <button type="button" className={styles.addInlineBtn} onClick={startEditing}>
-                            + დაამატეთ
-                          </button>
-                        )}
-                      </dd>
-                    </div>
-
-                    <div className={styles.detailTile}>
-                      <dt>მშობლის / მეურვის სახელი</dt>
-                      <dd>
-                        {profile.parentFullName ? (
-                          profile.parentFullName
-                        ) : loadingCabinet ? (
-                          '…'
-                        ) : (
-                          <button type="button" className={styles.addInlineBtn} onClick={startEditing}>
-                            + დაამატეთ
-                          </button>
-                        )}
-                      </dd>
-                    </div>
-
-                    <div className={styles.detailTile}>
-                      <dt>მშობლის საკონტაქტო ტელეფონი</dt>
-                      <dd>
-                        {profile.parentPhone ? (
-                          profile.parentPhone
-                        ) : loadingCabinet ? (
-                          '…'
-                        ) : (
-                          <button type="button" className={styles.addInlineBtn} onClick={startEditing}>
-                            + დაამატეთ
-                          </button>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className={styles.mobileEditBtnWrap}>
-                    <button type="button" className={styles.editButton} onClick={startEditing}>
-                      ✎ რედაქტირება
-                    </button>
-                  </div>
-                </>
-              )}
-            </section>
+        <section
+          id="cabinet-stages-section"
+          className={styles.card}
+          aria-labelledby="cabinet-stages-heading"
+        >
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 id="cabinet-stages-heading">კონკურსის ეტაპები და სტატუსი</h2>
+            </div>
           </div>
 
-          <aside className={styles.rightColumn}>
-            {!loadingCabinet && !hasAllRequiredProfileFields && (
-              <div className={styles.sideCard}>
-                <div className={styles.sideCardHeader}>
-                  <span className={styles.sideIconBox} aria-hidden="true">
-                    ◷
-                  </span>
-                  <h3>შემდეგი ნაბიჯი</h3>
-                </div>
-                <p className={styles.sideCardText}>
-                  გადაამოწმეთ პროფილის მონაცემები და დაელოდეთ კონკურსის ეტაპების განახლებას.
-                </p>
-                <button type="button" className={styles.sidePrimaryBtn} onClick={startEditing}>
-                  პროფილის შევსება
-                </button>
-              </div>
-            )}
+          <div className={styles.stageBars} aria-hidden="true">
+            {stages.map((item) => {
+              const barClass =
+                item.status === 'passed'
+                  ? `${styles.stageBar} ${styles.barPassed}`
+                  : item.status === 'rejected'
+                    ? `${styles.stageBar} ${styles.barDanger}`
+                    : `${styles.stageBar} ${styles.barPending}`;
+              return <span key={item.stage} className={barClass} />;
+            })}
+          </div>
 
-            <div className={`${styles.sideCard} ${styles.supportCard}`}>
+          <div className={styles.stepper}>
+            {stages.map((item) => {
+              const cardClass =
+                item.status === 'passed'
+                  ? `${styles.stepItem} ${styles.stepPassed}`
+                  : item.status === 'rejected'
+                    ? `${styles.stepItem} ${styles.stepNotSelected}`
+                    : `${styles.stepItem} ${styles.stepPending}`;
+
+              const iconClass =
+                item.status === 'passed'
+                  ? `${styles.stepIcon} ${styles.iconPassed}`
+                  : item.status === 'rejected'
+                    ? `${styles.stepIcon} ${styles.iconDanger}`
+                    : `${styles.stepIcon} ${styles.iconPending}`;
+
+              const badgeClass =
+                item.status === 'passed'
+                  ? `${styles.badge} ${styles.success}`
+                  : item.status === 'rejected'
+                    ? `${styles.badge} ${styles.danger}`
+                    : `${styles.badge} ${styles.info}`;
+
+              const iconSymbol =
+                item.status === 'passed' ? '✓' : item.status === 'rejected' ? '✕' : '◷';
+
+              return (
+                <article className={cardClass} key={item.stage}>
+                  <div className={styles.stepHeader}>
+                    <span className={iconClass} aria-hidden="true">
+                      {iconSymbol}
+                    </span>
+                    <span className={badgeClass}>{item.badgeText}</span>
+                  </div>
+
+                  <div className={styles.stepMeta}>
+                    <span>ეტაპი {item.stage}</span>
+                    <h3>{item.subtitle}</h3>
+                  </div>
+
+                  <p className={styles.stepDescription}>{item.description}</p>
+
+                  <div className={styles.stepFooter}>
+                    <div>
+                      სტატუსი: <strong>{item.resultLabel}</strong>
+                    </div>
+                    <small>{item.metaNote}</small>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className={styles.profileCardsGrid}>
+          <section
+            id="cabinet-profile-section"
+            className={styles.card}
+            aria-labelledby="cabinet-student-heading"
+          >
+            <div className={styles.cardHeader}>
+              <div className={styles.sectionTitleGroup}>
+                <span className={styles.sectionIcon} aria-hidden="true">
+                  <LineIcon name="user" size={18} />
+                </span>
+                <div>
+                  <h2 id="cabinet-student-heading">სტუდენტის პირადი მონაცემები</h2>
+                  <p className={styles.sectionSubtitle}>მოსწავლის სახელი, გვარი და საკონტაქტო</p>
+                </div>
+              </div>
+
+              {editingSection !== 'student' && (
+                <button
+                  type="button"
+                  className={styles.editButton}
+                  onClick={() => startEditing('student')}
+                >
+                  ✎ რედაქტირება
+                </button>
+              )}
+            </div>
+
+            {editingSection === 'student' ? (
+              <form className={styles.form} onSubmit={handleSave} noValidate>
+                <label className={styles.field}>
+                  <span>მოსწავლის სახელი *</span>
+                  <input
+                    type="text"
+                    value={profile.studentFirstName}
+                    onChange={(e) => handleChange('studentFirstName', e.target.value)}
+                  />
+                  {errors.studentFirstName && (
+                    <span className={styles.fieldError}>{errors.studentFirstName}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>მოსწავლის გვარი *</span>
+                  <input
+                    type="text"
+                    value={profile.studentLastName}
+                    onChange={(e) => handleChange('studentLastName', e.target.value)}
+                  />
+                  {errors.studentLastName && (
+                    <span className={styles.fieldError}>{errors.studentLastName}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>მოსწავლის ელფოსტა *</span>
+                  <input
+                    type="email"
+                    value={profile.studentEmail}
+                    onChange={(e) => handleChange('studentEmail', e.target.value)}
+                  />
+                  {errors.studentEmail && (
+                    <span className={styles.fieldError}>{errors.studentEmail}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>სკოლა</span>
+                  <input
+                    type="text"
+                    value={profile.school}
+                    onChange={(e) => handleChange('school', e.target.value)}
+                  />
+                </label>
+
+                <label className={styles.field}>
+                  <span>კლასი</span>
+                  <input
+                    type="text"
+                    value={profile.grade}
+                    onChange={(e) => handleChange('grade', e.target.value)}
+                  />
+                </label>
+
+                <label className={styles.field}>
+                  <span>ტელეფონის ნომერი</span>
+                  <input
+                    type="tel"
+                    value={profile.studentPhone}
+                    onChange={(e) => handleChange('studentPhone', e.target.value)}
+                  />
+                </label>
+
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    disabled={saving}
+                    onClick={() => {
+                      setErrors({});
+                      setErrorMessage('');
+                      setEditingSection(null);
+                    }}
+                  >
+                    გაუქმება
+                  </button>
+                  <button type="submit" className={styles.primaryButton} disabled={saving}>
+                    {saving ? 'ინახება…' : 'შენახვა'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <dl className={styles.detailsGrid}>
+                <div className={styles.detailTile}>
+                  <dt>სახელი და გვარი</dt>
+                  <dd>
+                    {fullName ? (
+                      fullName
+                    ) : loadingCabinet ? (
+                      '…'
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.addInlineBtn}
+                        onClick={() => startEditing('student')}
+                      >
+                        + დაამატეთ
+                      </button>
+                    )}
+                  </dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>ელფოსტა</dt>
+                  <dd>
+                    {profile.studentEmail ? (
+                      profile.studentEmail
+                    ) : loadingCabinet ? (
+                      '…'
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.addInlineBtn}
+                        onClick={() => startEditing('student')}
+                      >
+                        + დაამატეთ
+                      </button>
+                    )}
+                  </dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>სკოლა და კლასი</dt>
+                  <dd>{schoolAndGrade || (loadingCabinet ? '…' : '—')}</dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>რეგისტრაციის თარიღი</dt>
+                  <dd>{formattedRegDate || (loadingCabinet ? '…' : '—')}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+
+          <section
+            id="cabinet-guardian-section"
+            className={styles.card}
+            aria-labelledby="cabinet-guardian-heading"
+          >
+            <div className={styles.cardHeader}>
+              <div className={styles.sectionTitleGroup}>
+                <span className={styles.sectionIcon} aria-hidden="true">
+                  <LineIcon name="user" size={18} />
+                </span>
+                <div>
+                  <h2 id="cabinet-guardian-heading">მშობლის / მეურვის ინფორმაცია</h2>
+                  <p className={styles.sectionSubtitle}>საკონტაქტო მონაცემები და თანხმობა</p>
+                </div>
+              </div>
+
+              {editingSection !== 'guardian' && (
+                <button
+                  type="button"
+                  className={styles.editButton}
+                  onClick={() => startEditing('guardian')}
+                >
+                  ✎ რედაქტირება
+                </button>
+              )}
+            </div>
+
+            {editingSection === 'guardian' ? (
+              <form className={styles.form} onSubmit={handleSave} noValidate>
+                <label className={styles.field}>
+                  <span>მშობლის / მეურვის სახელი და გვარი *</span>
+                  <input
+                    type="text"
+                    value={profile.parentFullName}
+                    onChange={(e) => handleChange('parentFullName', e.target.value)}
+                  />
+                  {errors.parentFullName && (
+                    <span className={styles.fieldError}>{errors.parentFullName}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>საკონტაქტო ტელეფონი *</span>
+                  <input
+                    type="tel"
+                    value={profile.parentPhone}
+                    onChange={(e) => handleChange('parentPhone', e.target.value)}
+                  />
+                  {errors.parentPhone && (
+                    <span className={styles.fieldError}>{errors.parentPhone}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>ელფოსტა</span>
+                  <input
+                    type="email"
+                    value={profile.parentEmail}
+                    onChange={(e) => handleChange('parentEmail', e.target.value)}
+                  />
+                  {errors.parentEmail && (
+                    <span className={styles.fieldError}>{errors.parentEmail}</span>
+                  )}
+                </label>
+
+                <label className={styles.field}>
+                  <span>კავშირი</span>
+                  <input
+                    type="text"
+                    value={profile.parentRelation}
+                    onChange={(e) => handleChange('parentRelation', e.target.value)}
+                  />
+                </label>
+
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    disabled={saving}
+                    onClick={() => {
+                      setErrors({});
+                      setErrorMessage('');
+                      setEditingSection(null);
+                    }}
+                  >
+                    გაუქმება
+                  </button>
+                  <button type="submit" className={styles.primaryButton} disabled={saving}>
+                    {saving ? 'ინახება…' : 'შენახვა'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <dl className={styles.detailsGrid}>
+                <div className={styles.detailTile}>
+                  <dt>მშობლის სახელი და გვარი</dt>
+                  <dd>
+                    {profile.parentFullName ? (
+                      profile.parentFullName
+                    ) : loadingCabinet ? (
+                      '…'
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.addInlineBtn}
+                        onClick={() => startEditing('guardian')}
+                      >
+                        + დაამატეთ
+                      </button>
+                    )}
+                  </dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>საკონტაქტო ტელეფონი</dt>
+                  <dd>
+                    {profile.parentPhone ? (
+                      profile.parentPhone
+                    ) : loadingCabinet ? (
+                      '…'
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.addInlineBtn}
+                        onClick={() => startEditing('guardian')}
+                      >
+                        + დაამატეთ
+                      </button>
+                    )}
+                  </dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>ელფოსტა</dt>
+                  <dd>{profile.parentEmail || (loadingCabinet ? '…' : '—')}</dd>
+                </div>
+
+                <div className={styles.detailTile}>
+                  <dt>მშობლის თანხმობა</dt>
+                  <dd>
+                    {profile.guardianConsentConfirmed
+                      ? '✓ თანხმობა დადასტურებულია'
+                      : 'მოლოდინშია'}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        </div>
+
+        <div className={styles.bottomActionsRow}>
+          {!loadingCabinet && !hasAllRequiredProfileFields && (
+            <div className={styles.sideCard}>
               <div className={styles.sideCardHeader}>
                 <span className={styles.sideIconBox} aria-hidden="true">
-                  ?
+                  ◷
                 </span>
-                <h3>გჭირდებათ დახმარება?</h3>
+                <h3>შემდეგი ნაბიჯი</h3>
               </div>
               <p className={styles.sideCardText}>
-                დაგვიკავშირდით და უმოკლეს დროში გიპასუხებთ.
+                შეავსეთ სავალდებულო პირადი და მშობლის მონაცემები.
               </p>
-              <Link to="/#contact" className={styles.supportBtn}>
-                დახმარება
-              </Link>
+              <button
+                type="button"
+                className={styles.sidePrimaryBtn}
+                onClick={() => startEditing('student')}
+              >
+                პროფილის შევსება
+              </button>
             </div>
-          </aside>
+          )}
+
+          <div className={`${styles.sideCard} ${styles.supportCard}`}>
+            <div className={styles.sideCardHeader}>
+              <span className={styles.sideIconBox} aria-hidden="true">
+                ?
+              </span>
+              <h3>გჭირდებათ დახმარება?</h3>
+            </div>
+            <p className={styles.sideCardText}>
+              დაგვიკავშირდით და უმოკლეს დროში გიპასუხებთ.
+            </p>
+            <Link to="/#contact" className={styles.supportBtn}>
+              დახმარება
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -854,8 +1054,6 @@ export default function StudentCabinetPage() {
         <span aria-hidden="true" />
         დახმარება
       </button>
-
-      
     </main>
   );
 }
