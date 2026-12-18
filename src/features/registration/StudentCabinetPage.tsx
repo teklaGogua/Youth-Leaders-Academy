@@ -123,10 +123,7 @@ function validateProfile(values: CabinetProfile): FormErrors {
   if (!values.parentPhone.trim() || !/^[+\d\s()-]{6,25}$/.test(values.parentPhone.trim())) {
     errors.parentPhone = 'მიუთითეთ საკონტაქტო ტელეფონი';
   }
-  if (
-    values.parentEmail.trim() &&
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.parentEmail.trim())
-  ) {
+  if (values.parentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.parentEmail.trim())) {
     errors.parentEmail = 'მიუთითეთ სწორი ელფოსტა';
   }
   return errors;
@@ -552,9 +549,7 @@ export default function StudentCabinetPage() {
             <div className={styles.heroContent}>
               <p className={styles.heroEyebrow}>სტუდენტის კაბინეტი</p>
               <h1>{displayName}</h1>
-              <span className={styles.heroPill}>
-                1-ლი ეტაპი: {stageOne.badgeText}
-              </span>
+              <span className={styles.heroPill}>1-ლი ეტაპი: {stageOne.badgeText}</span>
             </div>
           </div>
 
@@ -983,9 +978,7 @@ export default function StudentCabinetPage() {
                 <div className={styles.detailTile}>
                   <dt>მშობლის თანხმობა</dt>
                   <dd>
-                    {profile.guardianConsentConfirmed
-                      ? '✓ თანხმობა დადასტურებულია'
-                      : 'მოლოდინშია'}
+                    {profile.guardianConsentConfirmed ? '✓ თანხმობა დადასტურებულია' : 'მოლოდინშია'}
                   </dd>
                 </div>
               </dl>
@@ -1022,9 +1015,7 @@ export default function StudentCabinetPage() {
               </span>
               <h3>გჭირდებათ დახმარება?</h3>
             </div>
-            <p className={styles.sideCardText}>
-              დაგვიკავშირდით და უმოკლეს დროში გიპასუხებთ.
-            </p>
+            <p className={styles.sideCardText}>დაგვიკავშირდით და უმოკლეს დროში გიპასუხებთ.</p>
             <Link to="/#contact" className={styles.supportBtn}>
               დახმარება
             </Link>

@@ -11,7 +11,7 @@ const navigationLinks = [
   { to: '/about', label: 'შესახებ', end: false },
   { to: '/#faq', label: 'კითხვები', end: false },
   { to: '/#contact', label: 'კონტაქტი', end: false },
-  { to: '/cabinet', label: 'კაბინეტი', end: false }
+  { to: '/cabinet', label: 'კაბინეტი', end: false },
 ];
 
 export default function PublicLayout() {
