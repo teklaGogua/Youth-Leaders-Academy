@@ -2,6 +2,7 @@ import '../styles/global.scss';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../components/layout/PublicLayout';
 import { AboutPage, CompetitionDetailsPage, CompetitionPage, FAQPage } from '../pages/PublicPages';
+import StudentCabinetPage from '../features/registration/StudentCabinetPage';
 import AuthLayout from '../features/auth/AuthLayout';
 import {
   AuthCallbackPage,
@@ -66,6 +67,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/cabinet" element={<StudentCabinetPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </CompetitionRegistrationProvider>
