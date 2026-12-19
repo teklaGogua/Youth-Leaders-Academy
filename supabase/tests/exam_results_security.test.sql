@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(20);
+select plan(21);
 
 -- Privilege checks
 select ok(not has_table_privilege('authenticated', 'public.exam_results', 'INSERT'), 'authenticated direct exam_results INSERT revoked');
