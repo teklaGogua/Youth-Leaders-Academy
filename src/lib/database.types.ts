@@ -122,6 +122,7 @@ export type Database = {
           event_date: string | null;
           fee: number | null;
           status: CompetitionStatus;
+          stage_1_threshold: number | null;
         };
         Insert: {
           id?: string;
@@ -133,6 +134,7 @@ export type Database = {
           event_date?: string | null;
           fee?: number | null;
           status?: CompetitionStatus;
+          stage_1_threshold?: number | null;
         };
         Update: Partial<Database['public']['Tables']['competitions']['Insert']>;
         Relationships: [];
@@ -160,6 +162,34 @@ export type Database = {
           cancelled_at?: string | null;
           last_registered_at?: string | null;
         };
+        Relationships: [];
+      };
+      exam_results: {
+        Row: TimestampFields & {
+          id: string;
+          application_id: string;
+          stage: number;
+          score: number | null;
+          is_published: boolean;
+          published_at: string | null;
+          published_by: string | null;
+          passed_to_next_stage: boolean | null;
+          graded_by: string | null;
+          graded_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          application_id: string;
+          stage?: number;
+          score?: number | null;
+          is_published?: boolean;
+          published_at?: string | null;
+          published_by?: string | null;
+          passed_to_next_stage?: boolean | null;
+          graded_by?: string | null;
+          graded_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['exam_results']['Insert']>;
         Relationships: [];
       };
       faq_entries: {
@@ -227,6 +257,22 @@ export type Database = {
         Returns: Json;
       };
       admin_cancel_application: { Args: { p_id: string; p_reason: string }; Returns: Json };
+      admin_set_exam_score: {
+        Args: { p_application_id: string; p_score: number | null; p_stage?: number };
+        Returns: Json;
+      };
+      admin_bulk_set_exam_scores: {
+        Args: { p_entries: Json; p_stage?: number };
+        Returns: Json;
+      };
+      admin_set_stage_threshold: {
+        Args: { p_competition_id: string; p_threshold: number | null };
+        Returns: Json;
+      };
+      admin_publish_exam_results: {
+        Args: { p_competition_id: string; p_stage?: number; p_publish?: boolean };
+        Returns: Json;
+      };
       admin_set_account_status: {
         Args: { p_id: string; p_status: string; p_reason: string };
         Returns: Json;
