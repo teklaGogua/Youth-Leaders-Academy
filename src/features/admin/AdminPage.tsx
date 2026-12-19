@@ -302,7 +302,7 @@ function Participants() {
           }}
         >
           <LineIcon name="download" size={16} />
-          <span>{exporting ? 'ფაილი მზადდება…' : 'CSV ექსპორტი'}</span>
+          <span>{exporting ? 'ფაილი მზადდება…' : 'Excel ექსპორტი'}</span>
         </button>
       </div>
       {exportError && (
