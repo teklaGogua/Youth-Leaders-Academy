@@ -8,9 +8,16 @@ export const participantSchema = z.object({
   last_name: nullableText,
   full_name: nullableText,
   email: nullableText,
+  age: z.number().nullable().optional(),
   school: nullableText,
+  grade: nullableText.optional(),
+  updated_at: nullableText.optional(),
   account_status: z.enum(['active', 'deactivated']),
 });
+export type Participant = z.infer<typeof participantSchema>;
+
+const exportPageSize = 100;
+const maxExportBatches = 100;
 export const applicationSchema = z.object({
   id: z.string(),
   participant_name: z.string(),
@@ -78,4 +85,32 @@ export function toTbilisiTimestamp(value: string) {
 
 export function toTbilisiInput(value: string | null) {
   return value ? new Date(new Date(value).getTime() + 4 * 3600000).toISOString().slice(0, 16) : '';
+}
+
+export async function fetchAllParticipantsForExport(query: string): Promise<Participant[]> {
+  const participantsById = new Map<string, Participant>();
+
+  for (let batchIndex = 0; batchIndex < maxExportBatches; batchIndex += 1) {
+    const batch = participantSchema.array().parse(
+      checked(
+        await adminClient().rpc('admin_search_participants', {
+          p_query: query,
+          p_limit: exportPageSize,
+          p_offset: batchIndex * exportPageSize,
+        }),
+      ),
+    );
+
+    for (const participant of batch) {
+      if (!participantsById.has(participant.user_id)) {
+        participantsById.set(participant.user_id, participant);
+      }
+    }
+
+    if (batch.length < exportPageSize) {
+      return Array.from(participantsById.values());
+    }
+  }
+
+  throw new Error('მონაწილეების რაოდენობა აჭარბებს ერთჯერადი ექსპორტის ლიმიტს.');
 }
