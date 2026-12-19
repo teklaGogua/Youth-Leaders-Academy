@@ -89,6 +89,25 @@
   color: var(--color-white);
 }
 
+.exportButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.exportError {
+  margin: 0 0 var(--space-4);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+}
+
+.exportNotice {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .layout .publish {
   border-color: var(--color-success-text);
   background: var(--color-success-text);

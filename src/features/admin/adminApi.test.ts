@@ -21,6 +21,25 @@ describe('administrator data contracts', () => {
     ).toBe('active');
   });
 
+  it('accepts optional export metadata returned by participant search', () => {
+    const parsed = participantSchema.parse({
+      user_id: 'test-2',
+      first_name: 'Nino',
+      last_name: 'Beridze',
+      full_name: 'Nino Beridze',
+      email: 'nino@example.test',
+      age: 16,
+      school: 'School 1',
+      grade: '10',
+      updated_at: '2026-12-19T12:00:00Z',
+      account_status: 'active',
+    });
+
+    expect(parsed.age).toBe(16);
+    expect(parsed.grade).toBe('10');
+    expect(parsed.updated_at).toBe('2026-12-19T12:00:00Z');
+  });
+
   it('rejects unknown application statuses', () => {
     expect(
       applicationSchema.safeParse({

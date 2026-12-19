@@ -10,12 +10,16 @@ import {
   applicationSchema,
   checked,
   detailsSchema,
+  fetchAllParticipantsForExport,
   formatDate,
   participantSchema,
   summarySchema,
   toTbilisiInput,
   toTbilisiTimestamp,
+  type Participant,
 } from './adminApi';
+import BulkSmsPanel from './BulkSmsPanel';
+import { downloadParticipantsXlsx } from './exportParticipantsXlsx';
 import styles from './AdminPage.module.scss';
 
 const pageSize = 25;
@@ -24,6 +28,7 @@ const navigation: { path: string; label: string; icon: IconName }[] = [
   { path: '/admin/participants', label: 'მონაწილეები', icon: 'users' },
   { path: '/admin/competitions', label: 'კონკურსები', icon: 'trophy' },
   { path: '/admin/applications', label: 'განაცხადები', icon: 'clipboard-list' },
+  { path: '/admin/messages', label: 'შეტყობინებები', icon: 'message-circle' },
   { path: '/admin/activity', label: 'აქტივობის ისტორია', icon: 'clock' },
 ];
 
@@ -41,7 +46,6 @@ const statusLabels: Record<string, string> = {
 };
 
 type Competition = Database['public']['Tables']['competitions']['Row'];
-type Participant = z.infer<typeof participantSchema>;
 type Application = z.infer<typeof applicationSchema>;
 
 function useData<T>(load: () => Promise<T>, key: string) {
@@ -246,6 +250,9 @@ function Participants() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportNotice, setExportNotice] = useState('');
   const result = useData(
     async () =>
       participantSchema.array().parse(
@@ -259,15 +266,63 @@ function Participants() {
       ),
     JSON.stringify([query, page]),
   );
+
+  async function handleExportParticipants() {
+    if (exporting) return;
+
+    setExporting(true);
+    setExportError('');
+    setExportNotice('');
+
+    try {
+      const participants = await fetchAllParticipantsForExport(query);
+      if (participants.length === 0) {
+        setExportNotice('ჩამოსატვირთი მონაწილეები ვერ მოიძებნა.');
+        return;
+      }
+
+      downloadParticipantsXlsx(participants);
+    } catch {
+      setExportError('მონაწილეების Excel ფაილის ჩამოტვირთვა ვერ მოხერხდა.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <>
-      <h1>მონაწილეები</h1>
+      <div className={styles.heading}>
+        <h1>მონაწილეები</h1>
+        <button
+          type="button"
+          className={`${styles.primary} ${styles.exportButton}`}
+          disabled={exporting}
+          onClick={() => {
+            void handleExportParticipants();
+          }}
+        >
+          <LineIcon name="download" size={16} />
+          <span>{exporting ? 'ფაილი მზადდება…' : 'CSV ექსპორტი'}</span>
+        </button>
+      </div>
+      {exportError && (
+        <p className={styles.exportError} role="alert">
+          {exportError}
+        </p>
+      )}
+      {exportNotice && (
+        <p className={styles.exportNotice} role="status">
+          {exportNotice}
+        </p>
+      )}
       <section className={styles.panel}>
         <Search
           onSearch={(value) => {
             setQuery(value);
             setPage(0);
             setSelected(null);
+            setExportError('');
+            setExportNotice('');
           }}
         />
         <Result {...result}>
@@ -823,6 +878,7 @@ export default function AdminPage() {
           <Route path="participants" element={<Participants />} />
           <Route path="competitions" element={<Competitions />} />
           <Route path="applications" element={<Applications />} />
+          <Route path="messages" element={<BulkSmsPanel />} />
           <Route path="activity" element={<Activity />} />
           <Route path="*" element={<p>გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
